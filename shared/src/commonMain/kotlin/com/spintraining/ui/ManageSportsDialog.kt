@@ -1,6 +1,5 @@
 package com.spintraining.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,7 +13,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spintraining.data.WorkoutRepository
-import com.spintraining.model.FieldDefinition
 import com.spintraining.model.SportType
 import kotlinx.coroutines.launch
 
@@ -23,7 +21,6 @@ fun ManageSportsDialog(
     repository: WorkoutRepository,
     currentSports: Set<SportType>,
     currentCycleDays: Int,
-    onNavigateToTemplates: () -> Unit,
     onResetCycle: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (selectedSports: Set<SportType>, cycleDays: Int) -> Unit
@@ -31,10 +28,15 @@ fun ManageSportsDialog(
     val coroutineScope = rememberCoroutineScope()
     var selectedSports by remember { mutableStateOf(currentSports) }
     var cycleDays by remember { mutableStateOf(currentCycleDays) }
-
-    var sportToCustomizeFields by remember { mutableStateOf<SportType?>(null) }
-    var customFieldsForSport by remember { mutableStateOf<List<FieldDefinition>>(emptyList()) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
+
+    // Gestion des catégories de séances
+    var sportForWorkoutCats by remember { mutableStateOf<SportType?>(null) }
+    var workoutCatsList by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    // Gestion des catégories d'exercices
+    var sportForExerciseCats by remember { mutableStateOf<SportType?>(null) }
+    var exerciseCatsList by remember { mutableStateOf<List<String>>(emptyList()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -55,39 +57,8 @@ fun ManageSportsDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Accès templates
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onNavigateToTemplates()
-                    },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = ShapeButton,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = AppSurfaceElevated,
-                        contentColor = TextHigh
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, AppBorderBright)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "BIBLIOTHÈQUE D'EXERCICES",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.sp
-                        )
-                        Text("→", color = AccentPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
-                }
-
-                HorizontalDivider(color = AppBorder, thickness = 1.dp)
-
                 Text(
-                    text = "DISCIPLINES & STRUCTURE DES CHAMPS",
+                    text = "DISCIPLINES & GESTION DES CATÉGORIES",
                     color = AccentPrimary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Black,
@@ -105,48 +76,76 @@ fun ManageSportsDialog(
                             .fillMaxWidth()
                             .border(1.dp, if (isSelected) AccentPrimary else AppBorder, ShapeCard)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable {
-                                        selectedSports = if (isSelected) {
-                                            if (selectedSports.size > 1) selectedSports - sport else selectedSports
-                                        } else {
-                                            selectedSports + sport
-                                        }
-                                    }
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = sport.displayName.uppercase(),
-                                    color = if (isSelected) TextHigh else TextMedium,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.5.sp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (isSelected) "ACTIF" else "+",
-                                    color = if (isSelected) AccentPrimary else TextMuted,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Black
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable {
+                                            selectedSports = if (isSelected) {
+                                                if (selectedSports.size > 1) selectedSports - sport else selectedSports
+                                            } else {
+                                                selectedSports + sport
+                                            }
+                                        }
+                                ) {
+                                    Text(
+                                        text = sport.displayName.uppercase(),
+                                        color = if (isSelected) TextHigh else TextMedium,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isSelected) "ACTIF" else "+",
+                                        color = if (isSelected) AccentPrimary else TextMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
                             }
 
-                            TextButton(
-                                onClick = {
-                                    coroutineScope.launch {
-                                        customFieldsForSport = repository.getSportFieldSchema(sport)
-                                        sportToCustomizeFields = sport
-                                    }
-                                }
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("CHAMPS", color = AccentPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                OutlinedButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            workoutCatsList = repository.getCustomCategories(sport)
+                                            sportForWorkoutCats = sport
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f).height(32.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                    shape = ShapePill,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, AppBorderBright)
+                                ) {
+                                    Text("CATS SÉANCES", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TextHigh)
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            exerciseCatsList = repository.getCustomExerciseCategories(sport)
+                                            sportForExerciseCats = sport
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f).height(32.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                    shape = ShapePill,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, AccentPrimary.copy(alpha = 0.6f))
+                                ) {
+                                    Text("CATS EXERCICES", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = AccentPrimary)
+                                }
                             }
                         }
                     }
@@ -154,7 +153,6 @@ fun ManageSportsDialog(
 
                 HorizontalDivider(color = AppBorder, thickness = 1.dp)
 
-                // Réglage du cycle glissant
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -189,14 +187,11 @@ fun ManageSportsDialog(
 
                 HorizontalDivider(color = AppBorder, thickness = 1.dp)
 
-                // Bouton Reset Cycle avec avertissement
                 OutlinedButton(
                     onClick = { showResetConfirmDialog = true },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = ShapeButton,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = AccentDanger
-                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentDanger),
                     border = androidx.compose.foundation.BorderStroke(1.dp, AccentDanger.copy(alpha = 0.6f))
                 ) {
                     Text(
@@ -225,42 +220,45 @@ fun ManageSportsDialog(
         }
     )
 
-    // Modale de personnalisation des champs d'un sport
-    sportToCustomizeFields?.let { sport ->
-        CustomizeFieldsDialog(
-            sportType = sport,
-            currentFields = customFieldsForSport,
-            onDismiss = { sportToCustomizeFields = null },
-            onSave = { updatedFields ->
+    // Modal Catégories de Séances
+    sportForWorkoutCats?.let { sport ->
+        ManageCategoriesDialog(
+            title = "CATÉGORIES DE SÉANCES (${sport.tag})",
+            initialCategories = workoutCatsList,
+            onDismiss = { sportForWorkoutCats = null },
+            onSave = { updated ->
                 coroutineScope.launch {
-                    repository.saveSportFieldSchema(sport, updatedFields)
-                    sportToCustomizeFields = null
+                    repository.saveCustomCategories(sport, updated)
+                    sportForWorkoutCats = null
                 }
             }
         )
     }
 
-    // Modale d'avertissement pour la réinitialisation du cycle
+    // Modal Catégories d'Exercices
+    sportForExerciseCats?.let { sport ->
+        ManageCategoriesDialog(
+            title = "CATÉGORIES D'EXERCICES (${sport.tag})",
+            initialCategories = exerciseCatsList,
+            onDismiss = { sportForExerciseCats = null },
+            onSave = { updated ->
+                coroutineScope.launch {
+                    repository.saveCustomExerciseCategories(sport, updated)
+                    sportForExerciseCats = null
+                }
+            }
+        )
+    }
+
     if (showResetConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showResetConfirmDialog = false },
             containerColor = AppSurface,
             title = {
-                Text(
-                    text = "RÉINITIALISER LE CYCLE ?",
-                    color = AccentDanger,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
-                )
+                Text("RÉINITIALISER LE CYCLE ?", color = AccentDanger, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             },
             text = {
-                Text(
-                    text = "Attention : vous allez réinitialiser l'historique du cycle en cours et annuler toute séance active.\n\nToutes les séances redeviendront immédiatement disponibles dans la roue.",
-                    color = TextMedium,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
+                Text("Toutes les séances redeviendront immédiatement disponibles dans la roue.", color = TextMedium, fontSize = 13.sp)
             },
             confirmButton = {
                 Button(

@@ -14,14 +14,15 @@ interface WorkoutDao {
     @Query("SELECT * FROM workouts WHERE sportType = :sport ORDER BY name ASC")
     fun getWorkoutsBySport(sport: SportType): Flow<List<WorkoutEntity>>
 
+    // Récupération des catégories distinctes pour les filtres
+    @Query("SELECT DISTINCT category FROM workouts WHERE sportType = :sport ORDER BY category ASC")
+    fun getCategoriesBySport(sport: SportType): Flow<List<String>>
+
     @Query("SELECT * FROM workouts WHERE id = :id LIMIT 1")
     suspend fun getWorkoutById(id: Long): WorkoutEntity?
 
     @Query("SELECT COUNT(*) FROM workouts")
     suspend fun getWorkoutCount(): Int
-
-    @Query("DELETE FROM workout_history")
-    suspend fun clearWorkoutHistory()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkout(workout: WorkoutEntity): Long
@@ -29,6 +30,7 @@ interface WorkoutDao {
     @Delete
     suspend fun deleteWorkout(workout: WorkoutEntity)
 
+    // Tirage toutes catégories confondues
     @Query("""
         SELECT * FROM workouts 
         WHERE sportType = :sport 
@@ -36,16 +38,38 @@ interface WorkoutDao {
             SELECT workoutId FROM workout_history 
             WHERE completedAt >= :minTimestamp
         )
+        ORDER BY id DESC
     """)
     suspend fun getAvailableWorkoutsForSpin(
         sport: SportType,
         minTimestamp: Long
     ): List<WorkoutEntity>
 
+    // Tirage filtré par catégorie
+    @Query("""
+        SELECT * FROM workouts 
+        WHERE sportType = :sport 
+        AND category = :category
+        AND id NOT IN (
+            SELECT workoutId FROM workout_history 
+            WHERE completedAt >= :minTimestamp
+        )
+        ORDER BY id DESC
+    """)
+    suspend fun getAvailableWorkoutsForSpinWithCategory(
+        sport: SportType,
+        category: String,
+        minTimestamp: Long
+    ): List<WorkoutEntity>
+
+    // --- Historique & Cycle ---
     @Insert
     suspend fun recordCompletion(history: WorkoutHistoryEntity)
 
-    // --- Gestion des paramètres persistants ---
+    @Query("DELETE FROM workout_history")
+    suspend fun clearWorkoutHistory()
+
+    // --- Paramètres persistants ---
     @Query("SELECT value FROM app_settings WHERE `key` = :key")
     suspend fun getSetting(key: String): String?
 
@@ -54,17 +78,4 @@ interface WorkoutDao {
 
     @Query("DELETE FROM app_settings WHERE `key` = :key")
     suspend fun deleteSetting(key: String)
-
-    // --- Gestion des templates d'exercices ---
-    @Query("SELECT * FROM exercise_templates WHERE sportType = :sport ORDER BY name ASC")
-    fun getTemplatesBySport(sport: SportType): Flow<List<ExerciseTemplateEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertTemplate(template: ExerciseTemplateEntity): Long
-
-    @Delete
-    suspend fun deleteTemplate(template: ExerciseTemplateEntity)
-
-    @Query("SELECT COUNT(*) FROM exercise_templates")
-    suspend fun getTemplateCount(): Int
 }

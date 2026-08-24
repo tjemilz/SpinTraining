@@ -5,31 +5,25 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Serializable
-data class ExerciseField(
-    val label: String,      // Ex: "Distance", "Temps visé", "Poids", "Séries", "Allure"
-    val value: String,      // Ex: "100", "01:15", "80", "4", "04:30"
-    val unit: String = ""   // Ex: "m", "min", "kg", "/km"
-) {
-    val displayFormatted: String
-        get() = if (unit.isNotBlank()) "$value $unit" else value
-}
-
-@Serializable
-data class Exercise(
+data class ExerciseBlock(
     val id: String = "",
-    val name: String,
-    val fields: List<ExerciseField> = emptyList(),
-    val restSeconds: Int = 60
+    val phase: String = "Série", // Catégorie / Phase dynamique (ex: Échauffement, Série, Jambes, Pyramide...)
+    val title: String,
+    val details: String = "",
+    val restSeconds: Int? = null
 )
 
 object ExerciseHelper {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
-    fun encode(exercises: List<Exercise>): String {
+    fun encode(exercises: List<ExerciseBlock>): String {
         return json.encodeToString(exercises)
     }
 
-    fun decode(jsonString: String): List<Exercise> {
+    fun decode(jsonString: String): List<ExerciseBlock> {
         if (jsonString.isBlank()) return emptyList()
         return try {
             json.decodeFromString(jsonString)

@@ -17,8 +17,7 @@ enum class AppScreen {
     ONBOARDING,
     HOME,
     WORKOUT_LIST,
-    ACTIVE_WORKOUT,
-    EXERCISE_TEMPLATES
+    ACTIVE_WORKOUT
 }
 
 @Composable
@@ -32,7 +31,6 @@ fun App(repository: WorkoutRepository) {
 
     LaunchedEffect(Unit) {
         repository.seedSampleDataIfEmpty()
-        repository.seedDefaultTemplatesIfEmpty()
 
         val isCompleted = repository.isOnboardingCompleted()
         if (isCompleted) {
@@ -84,9 +82,6 @@ fun App(repository: WorkoutRepository) {
                         activeWorkout = workout
                         currentScreen = AppScreen.ACTIVE_WORKOUT
                     },
-                    onNavigateToTemplates = {
-                        currentScreen = AppScreen.EXERCISE_TEMPLATES
-                    },
                     onUpdatePreferences = { updatedSports, updatedDays ->
                         coroutineScope.launch {
                             repository.saveUserPreferences(updatedSports, updatedDays)
@@ -128,15 +123,6 @@ fun App(repository: WorkoutRepository) {
                         }
                     )
                 }
-            }
-            AppScreen.EXERCISE_TEMPLATES -> {
-                ExerciseTemplatesScreen(
-                    repository = repository,
-                    enabledSports = userSports,
-                    onBack = {
-                        currentScreen = AppScreen.HOME
-                    }
-                )
             }
         }
     }

@@ -10,6 +10,7 @@ data class WorkoutEntity(
     val id: Long = 0,
     val name: String,
     val sportType: SportType,
+    val category: String = "Général",
     val durationMinutes: Int,
     val detailsJson: String = ""
 )

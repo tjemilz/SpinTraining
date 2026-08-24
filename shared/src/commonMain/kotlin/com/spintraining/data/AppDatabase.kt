@@ -9,10 +9,9 @@ import androidx.room.RoomDatabaseConstructor
     entities = [
         WorkoutEntity::class,
         WorkoutHistoryEntity::class,
-        AppSettingEntity::class,
-        ExerciseTemplateEntity::class
+        AppSettingEntity::class
     ],
-    version = 3
+    version = 4
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {

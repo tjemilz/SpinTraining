@@ -27,10 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spintraining.data.WorkoutEntity
 import com.spintraining.data.WorkoutRepository
-import com.spintraining.model.Exercise
-import com.spintraining.model.ExerciseField
+import com.spintraining.model.ExerciseBlock
 import com.spintraining.model.ExerciseHelper
-import com.spintraining.model.FieldDefinition
 import com.spintraining.model.SportType
 import kotlinx.coroutines.launch
 
@@ -40,10 +38,10 @@ fun WorkoutListScreen(
     enabledSports: Set<SportType>,
     onBack: () -> Unit
 ) {
-    // Intercepte le geste de retour Android
     BackHandler(enabled = true) {
         onBack()
     }
+
     val coroutineScope = rememberCoroutineScope()
     val sportsList = remember(enabledSports) { enabledSports.toList() }
 
@@ -79,7 +77,7 @@ fun WorkoutListScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            // Barre supérieure avec flèche retour vectorielle parfaitement centrée
+            // Barre supérieure avec flèche retour centrée
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -100,30 +98,9 @@ fun WorkoutListScreen(
                         val w = size.width
                         val h = size.height
                         val cy = h / 2f
-                        // Ligne horizontale
-                        drawLine(
-                            color = TextHigh,
-                            start = Offset(0f, cy),
-                            end = Offset(w, cy),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                        // Pointe haute
-                        drawLine(
-                            color = TextHigh,
-                            start = Offset(0f, cy),
-                            end = Offset(w * 0.45f, cy - h * 0.4f),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                        // Pointe basse
-                        drawLine(
-                            color = TextHigh,
-                            start = Offset(0f, cy),
-                            end = Offset(w * 0.45f, cy + h * 0.4f),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
+                        drawLine(color = TextHigh, start = Offset(0f, cy), end = Offset(w, cy), strokeWidth = stroke, cap = StrokeCap.Round)
+                        drawLine(color = TextHigh, start = Offset(0f, cy), end = Offset(w * 0.45f, cy - h * 0.4f), strokeWidth = stroke, cap = StrokeCap.Round)
+                        drawLine(color = TextHigh, start = Offset(0f, cy), end = Offset(w * 0.45f, cy + h * 0.4f), strokeWidth = stroke, cap = StrokeCap.Round)
                     }
                 }
 
@@ -153,22 +130,16 @@ fun WorkoutListScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Pages de séances scrollables horizontalement (swipe) et verticalement
+            // Pages de séances swipeables
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                modifier = Modifier.fillMaxWidth().weight(1f)
             ) { pageIndex ->
                 val sport = sportsList[pageIndex]
                 val workouts by repository.getWorkoutsBySport(sport).collectAsState(initial = emptyList())
 
                 if (workouts.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             text = "AUCUNE SÉANCE ENREGISTRÉE POUR ${sport.displayName.uppercase()}",
                             color = TextMuted,
@@ -203,9 +174,9 @@ fun WorkoutListScreen(
             sportType = currentSport,
             initialWorkout = null,
             onDismiss = { showCreateDialog = false },
-            onConfirm = { id, name, duration, exercises ->
+            onConfirm = { id, name, category, duration, exercises ->
                 coroutineScope.launch {
-                    repository.saveWorkout(id, name, currentSport, duration, exercises)
+                    repository.saveWorkout(id, name, currentSport, category, duration, exercises)
                     showCreateDialog = false
                 }
             }
@@ -218,9 +189,9 @@ fun WorkoutListScreen(
             sportType = workout.sportType,
             initialWorkout = workout,
             onDismiss = { workoutToEdit = null },
-            onConfirm = { id, name, duration, exercises ->
+            onConfirm = { id, name, category, duration, exercises ->
                 coroutineScope.launch {
-                    repository.saveWorkout(id, name, workout.sportType, duration, exercises)
+                    repository.saveWorkout(id, name, workout.sportType, category, duration, exercises)
                     workoutToEdit = null
                 }
             }
@@ -232,20 +203,10 @@ fun WorkoutListScreen(
             onDismissRequest = { workoutToDelete = null },
             containerColor = AppSurface,
             title = {
-                Text(
-                    text = "SUPPRIMER LA SÉANCE ?",
-                    color = TextHigh,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
-                )
+                Text("SUPPRIMER LA SÉANCE ?", color = TextHigh, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             },
             text = {
-                Text(
-                    text = "Confirmez la suppression définitive de \"${workout.name}\".",
-                    color = TextMedium,
-                    fontSize = 13.sp
-                )
+                Text("Confirmez la suppression définitive de \"${workout.name}\".", color = TextMedium, fontSize = 13.sp)
             },
             confirmButton = {
                 Button(
@@ -294,18 +255,34 @@ fun WorkoutRowCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .background(AccentPrimaryDim, ShapePill)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = workout.category.uppercase(),
+                                color = AccentPrimary,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
+                        Text(
+                            text = "${workout.durationMinutes} MIN • ${exercises.size} BLOCS",
+                            color = TextMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = workout.name.uppercase(),
                         color = TextHigh,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        letterSpacing = 0.5.sp
-                    )
-                    Text(
-                        text = "${workout.durationMinutes} MIN  •  ${exercises.size} EXERCICES",
-                        color = TextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp
                     )
                 }
@@ -316,17 +293,13 @@ fun WorkoutRowCard(
                 ) {
                     IconButton(
                         onClick = onEdit,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .background(AppSurfaceElevated, ShapePill)
+                        modifier = Modifier.size(32.dp).background(AppSurfaceElevated, ShapePill)
                     ) {
                         Text("MOD", color = TextMedium, fontSize = 10.sp, fontWeight = FontWeight.Black)
                     }
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .background(AppSurfaceElevated, ShapePill)
+                        modifier = Modifier.size(32.dp).background(AppSurfaceElevated, ShapePill)
                     ) {
                         Text("✕", color = AccentDanger, fontSize = 14.sp, fontWeight = FontWeight.Black)
                     }
@@ -338,27 +311,37 @@ fun WorkoutRowCard(
                 HorizontalDivider(color = AppBorder, thickness = 1.dp)
                 Spacer(modifier = Modifier.height(8.dp))
 
-                exercises.forEachIndexed { index, exercise ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${index + 1}. ${exercise.name}",
-                            color = TextMedium,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        val summary = exercise.fields.joinToString(" • ") { it.displayFormatted }
-                        Text(
-                            text = summary,
-                            color = AccentPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                exercises.forEach { block ->
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${block.phase.uppercase()} : ${block.title}",
+                                color = TextHigh,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (block.restSeconds != null && block.restSeconds > 0) {
+                                Text(
+                                    text = "${block.restSeconds}s repos",
+                                    color = AccentPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        if (block.details.isNotBlank()) {
+                            Text(
+                                text = block.details,
+                                color = TextMedium,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -372,35 +355,42 @@ fun WorkoutEditorDialog(
     sportType: SportType,
     initialWorkout: WorkoutEntity?,
     onDismiss: () -> Unit,
-    onConfirm: (id: Long, name: String, duration: Int, exercises: List<Exercise>) -> Unit
+    onConfirm: (id: Long, name: String, category: String, duration: Int, exercises: List<ExerciseBlock>) -> Unit
 ) {
+    val coroutineScope = rememberCoroutineScope()
     val isEditing = initialWorkout != null
     val workoutId = initialWorkout?.id ?: 0L
 
     var workoutTitle by remember { mutableStateOf(initialWorkout?.name ?: "") }
+    var categoryText by remember { mutableStateOf(initialWorkout?.category ?: "") }
     var durationText by remember { mutableStateOf((initialWorkout?.durationMinutes ?: 45).toString()) }
 
     val initialExercises = remember(initialWorkout) {
         if (initialWorkout != null) ExerciseHelper.decode(initialWorkout.detailsJson) else emptyList()
     }
-    val exerciseList = remember { mutableStateListOf<Exercise>().apply { addAll(initialExercises) } }
+    val exerciseList = remember { mutableStateListOf<ExerciseBlock>().apply { addAll(initialExercises) } }
 
-    var fieldDefinitions by remember { mutableStateOf<List<FieldDefinition>>(emptyList()) }
-    val dynamicFieldValues = remember { mutableStateMapOf<String, String>() }
-
-    val templates by repository.getTemplatesBySport(sportType).collectAsState(initial = emptyList())
+    val workoutCategories = remember { mutableStateListOf<String>() }
+    val exerciseCategories = remember { mutableStateListOf<String>() }
 
     LaunchedEffect(sportType) {
-        fieldDefinitions = repository.getSportFieldSchema(sportType)
-        fieldDefinitions.forEach { f ->
-            if (!dynamicFieldValues.containsKey(f.label)) {
-                dynamicFieldValues[f.label] = f.defaultValue
-            }
-        }
+        workoutCategories.clear()
+        workoutCategories.addAll(repository.getCustomCategories(sportType))
+
+        exerciseCategories.clear()
+        exerciseCategories.addAll(repository.getCustomExerciseCategories(sportType))
     }
 
-    var exName by remember { mutableStateOf("") }
-    var restSeconds by remember { mutableStateOf("60") }
+    // Gestion de l'édition / ajout d'un bloc d'exercice
+    var editingBlockIndex by remember { mutableStateOf<Int?>(null) }
+    var selectedPhase by remember { mutableStateOf("Série") }
+    var blockTitle by remember { mutableStateOf("") }
+    var blockDetails by remember { mutableStateOf("") }
+    var blockRest by remember { mutableStateOf("") }
+
+    // Dialog pour créer une nouvelle catégorie d'exercice
+    var showNewExCategoryDialog by remember { mutableStateOf(false) }
+    var newExCategoryName by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -430,6 +420,45 @@ fun WorkoutEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // Catégorie de séance
+                Column {
+                    OutlinedTextField(
+                        value = categoryText,
+                        onValueChange = { categoryText = it },
+                        label = { Text("Catégorie de la séance") },
+                        singleLine = true,
+                        colors = appTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (workoutCategories.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            workoutCategories.forEach { cat ->
+                                Surface(
+                                    color = AppSurfaceElevated,
+                                    shape = ShapePill,
+                                    modifier = Modifier
+                                        .border(1.dp, AppBorderBright, ShapePill)
+                                        .clickable { categoryText = cat }
+                                ) {
+                                    Text(
+                                        text = "+ $cat",
+                                        color = TextMedium,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = durationText,
                     onValueChange = { durationText = it },
@@ -442,110 +471,212 @@ fun WorkoutEditorDialog(
 
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "EXERCICES DE LA SÉANCE (${exerciseList.size})",
+                    text = "BLOCS D'EXERCICES (${exerciseList.size})",
                     color = AccentPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 1.sp
                 )
 
-                exerciseList.forEachIndexed { index, ex ->
+                // Liste des blocs avec réordonnancement, édition et suppression
+                exerciseList.forEachIndexed { index, block ->
+                    val isCurrentBlockBeingEdited = (editingBlockIndex == index)
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(AppBackground, ShapeCard)
-                            .border(1.dp, AppBorder, ShapeCard)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .background(if (isCurrentBlockBeingEdited) AccentPrimaryDim else AppBackground, ShapeCard)
+                            .border(1.dp, if (isCurrentBlockBeingEdited) AccentPrimary else AppBorder, ShapeCard)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "${index + 1}. ${ex.name}", color = TextHigh, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text(text = ex.fields.joinToString(" • ") { "${it.label}: ${it.displayFormatted}" }, color = TextMuted, fontSize = 10.sp)
+                            Text(
+                                text = "${index + 1}. ${block.phase.uppercase()} : ${block.title}",
+                                color = TextHigh,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (block.details.isNotBlank()) {
+                                Text(text = block.details, color = TextMedium, fontSize = 11.sp, maxLines = 2)
+                            }
+                            if (block.restSeconds != null && block.restSeconds > 0) {
+                                Text(text = "${block.restSeconds}s de repos", color = AccentPrimary, fontSize = 10.sp)
+                            }
                         }
-                        IconButton(onClick = { exerciseList.removeAt(index) }, modifier = Modifier.size(24.dp)) {
-                            Text("✕", color = AccentDanger, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
 
-                if (templates.isNotEmpty()) {
-                    Column {
-                        Text(
-                            text = "MODÈLES PRÉDÉFINIS (DÉFILER ET CLIQUER) :",
-                            color = TextMuted,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.sp
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            templates.forEach { tpl ->
-                                Surface(
-                                    color = AppSurfaceElevated,
-                                    shape = ShapePill,
-                                    modifier = Modifier
-                                        .border(1.dp, AppBorderBright, ShapePill)
-                                        .clickable {
-                                            exName = tpl.name
-                                            restSeconds = tpl.defaultRestSeconds.toString()
-                                            if (dynamicFieldValues.containsKey("Séries")) dynamicFieldValues["Séries"] = tpl.defaultSets.toString()
-                                            if (dynamicFieldValues.containsKey("Répétitions")) dynamicFieldValues["Répétitions"] = (tpl.defaultReps ?: 10).toString()
-                                            if (dynamicFieldValues.containsKey("Distance")) dynamicFieldValues["Distance"] = (tpl.defaultDistanceMeters ?: 100).toString()
-                                            if (dynamicFieldValues.containsKey("Poids")) dynamicFieldValues["Poids"] = (tpl.defaultWeightKg ?: 0.0).toString()
-                                        }
-                                ) {
-                                    Text(
-                                        text = "+ ${tpl.name}",
-                                        color = TextHigh,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
+                            IconButton(
+                                onClick = {
+                                    if (index > 0) {
+                                        val item = exerciseList.removeAt(index)
+                                        exerciseList.add(index - 1, item)
+                                        if (editingBlockIndex == index) editingBlockIndex = index - 1
+                                    }
+                                },
+                                enabled = index > 0,
+                                modifier = Modifier.size(26.dp).background(AppSurfaceElevated, ShapePill)
+                            ) {
+                                Text("↑", color = if (index > 0) TextHigh else TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    if (index < exerciseList.size - 1) {
+                                        val item = exerciseList.removeAt(index)
+                                        exerciseList.add(index + 1, item)
+                                        if (editingBlockIndex == index) editingBlockIndex = index + 1
+                                    }
+                                },
+                                enabled = index < exerciseList.size - 1,
+                                modifier = Modifier.size(26.dp).background(AppSurfaceElevated, ShapePill)
+                            ) {
+                                Text("↓", color = if (index < exerciseList.size - 1) TextHigh else TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    editingBlockIndex = index
+                                    val target = exerciseList[index]
+                                    selectedPhase = target.phase
+                                    blockTitle = target.title
+                                    blockDetails = target.details
+                                    blockRest = target.restSeconds?.toString() ?: ""
+                                },
+                                modifier = Modifier.size(26.dp).background(AppSurfaceElevated, ShapePill)
+                            ) {
+                                Text("MOD", color = AccentPrimary, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    exerciseList.removeAt(index)
+                                    if (editingBlockIndex == index) {
+                                        editingBlockIndex = null
+                                        blockTitle = ""
+                                        blockDetails = ""
+                                        blockRest = ""
+                                        selectedPhase = "Série"
+                                    }
+                                },
+                                modifier = Modifier.size(26.dp).background(AppSurfaceElevated, ShapePill)
+                            ) {
+                                Text("✕", color = AccentDanger, fontSize = 11.sp, fontWeight = FontWeight.Black)
                             }
                         }
                     }
                 }
 
+                // Formulaire d'ajout / modification de bloc
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, AppBorder, ShapeCard)
+                        .border(1.dp, if (editingBlockIndex != null) AccentPrimary else AppBorder, ShapeCard)
                         .background(AppBackground, ShapeCard)
                         .padding(10.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (editingBlockIndex != null) "MODIFIER LE BLOC #${editingBlockIndex!! + 1}" else "+ NOUVEAU BLOC",
+                                color = AccentPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.sp
+                            )
+
+                            if (editingBlockIndex != null) {
+                                TextButton(
+                                    onClick = {
+                                        editingBlockIndex = null
+                                        blockTitle = ""
+                                        blockDetails = ""
+                                        blockRest = ""
+                                        selectedPhase = "Série"
+                                    },
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text("ANNULER", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        // Choix de la catégorie d'exercice (+ bouton pour en ajouter une)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            exerciseCategories.forEach { cat ->
+                                val isSelected = (selectedPhase.equals(cat, ignoreCase = true))
+                                Surface(
+                                    color = if (isSelected) AccentPrimary else AppSurface,
+                                    shape = ShapePill,
+                                    modifier = Modifier
+                                        .border(1.dp, if (isSelected) AccentPrimary else AppBorder, ShapePill)
+                                        .clickable { selectedPhase = cat }
+                                ) {
+                                    Text(
+                                        text = cat,
+                                        color = if (isSelected) TextHigh else TextMedium,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            // Bouton pour ajouter une nouvelle catégorie d'exercice
+                            Surface(
+                                color = AppSurfaceElevated,
+                                shape = ShapePill,
+                                modifier = Modifier
+                                    .border(1.dp, AccentPrimary.copy(alpha = 0.5f), ShapePill)
+                                    .clickable { showNewExCategoryDialog = true }
+                            ) {
+                                Text(
+                                    text = "+ NOUVELLE",
+                                    color = AccentPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
                         OutlinedTextField(
-                            value = exName,
-                            onValueChange = { exName = it },
-                            label = { Text("Nom de l'exercice") },
+                            value = blockTitle,
+                            onValueChange = { blockTitle = it },
+                            label = { Text("Titre / Volume (ex: 4x100m Crawl)") },
                             singleLine = true,
                             colors = appTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        fieldDefinitions.forEach { fieldDef ->
-                            val currentValue = dynamicFieldValues[fieldDef.label] ?: fieldDef.defaultValue
-                            OutlinedTextField(
-                                value = currentValue,
-                                onValueChange = { dynamicFieldValues[fieldDef.label] = it },
-                                label = { Text(if (fieldDef.unit.isNotBlank()) "${fieldDef.label} (${fieldDef.unit})" else fieldDef.label) },
-                                singleLine = true,
-                                colors = appTextFieldColors(),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                        OutlinedTextField(
+                            value = blockDetails,
+                            onValueChange = { blockDetails = it },
+                            label = { Text("Consignes / Détail (ex: 1 souple, 2 allures...)") },
+                            minLines = 2,
+                            maxLines = 4,
+                            colors = appTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         OutlinedTextField(
-                            value = restSeconds,
-                            onValueChange = { restSeconds = it },
-                            label = { Text("Repos (secondes)") },
+                            value = blockRest,
+                            onValueChange = { blockRest = it },
+                            label = { Text("Repos en s (optionnel, ex: 30)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             colors = appTextFieldColors(),
@@ -554,30 +685,36 @@ fun WorkoutEditorDialog(
 
                         Button(
                             onClick = {
-                                if (exName.isNotBlank()) {
-                                    val fields = fieldDefinitions.map { def ->
-                                        ExerciseField(
-                                            label = def.label,
-                                            value = dynamicFieldValues[def.label]?.trim() ?: def.defaultValue,
-                                            unit = def.unit
-                                        )
+                                if (blockTitle.isNotBlank()) {
+                                    val updatedBlock = ExerciseBlock(
+                                        phase = selectedPhase.trim().ifBlank { "Série" },
+                                        title = blockTitle.trim(),
+                                        details = blockDetails.trim(),
+                                        restSeconds = blockRest.toIntOrNull()
+                                    )
+
+                                    if (editingBlockIndex != null && editingBlockIndex!! in exerciseList.indices) {
+                                        exerciseList[editingBlockIndex!!] = updatedBlock
+                                        editingBlockIndex = null
+                                    } else {
+                                        exerciseList.add(updatedBlock)
                                     }
 
-                                    exerciseList.add(
-                                        Exercise(
-                                            name = exName.trim(),
-                                            fields = fields,
-                                            restSeconds = restSeconds.toIntOrNull() ?: 60
-                                        )
-                                    )
-                                    exName = ""
+                                    blockTitle = ""
+                                    blockDetails = ""
+                                    blockRest = ""
+                                    selectedPhase = "Série"
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             shape = ShapeButton
                         ) {
-                            Text("+ AJOUTER À LA SÉANCE", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (editingBlockIndex != null) "ENREGISTRER LA MODIFICATION" else "+ AJOUTER CE BLOC",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -588,13 +725,14 @@ fun WorkoutEditorDialog(
                 onClick = {
                     if (workoutTitle.isNotBlank()) {
                         val duration = durationText.toIntOrNull() ?: 45
-                        onConfirm(workoutId, workoutTitle.trim(), duration, exerciseList.toList())
+                        val finalCategory = categoryText.trim().ifBlank { "Général" }
+                        onConfirm(workoutId, workoutTitle.trim(), finalCategory, duration, exerciseList.toList())
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
                 shape = ShapeButton
             ) {
-                Text(if (isEditing) "ENREGISTRER" else "CRÉER LA SÉANCE", color = TextHigh, fontWeight = FontWeight.Black)
+                Text(if (isEditing) "ENREGISTRER LA SÉANCE" else "CRÉER LA SÉANCE", color = TextHigh, fontWeight = FontWeight.Black)
             }
         },
         dismissButton = {
@@ -603,4 +741,52 @@ fun WorkoutEditorDialog(
             }
         }
     )
+
+    // Dialogue d'ajout rapide d'une catégorie d'exercice
+    if (showNewExCategoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showNewExCategoryDialog = false },
+            containerColor = AppSurface,
+            title = {
+                Text("NOUVELLE CATÉGORIE D'EXERCICE", color = TextHigh, fontSize = 15.sp, fontWeight = FontWeight.Black)
+            },
+            text = {
+                OutlinedTextField(
+                    value = newExCategoryName,
+                    onValueChange = { newExCategoryName = it },
+                    label = { Text("Nom (ex: Pyramide, Drop-set, Jambes)") },
+                    singleLine = true,
+                    colors = appTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = newExCategoryName.trim()
+                        if (trimmed.isNotBlank()) {
+                            if (!exerciseCategories.contains(trimmed)) {
+                                exerciseCategories.add(trimmed)
+                                coroutineScope.launch {
+                                    repository.saveCustomExerciseCategories(sportType, exerciseCategories.toList())
+                                }
+                            }
+                            selectedPhase = trimmed
+                            newExCategoryName = ""
+                            showNewExCategoryDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
+                    shape = ShapeButton
+                ) {
+                    Text("AJOUTER", color = TextHigh, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewExCategoryDialog = false }) {
+                    Text("ANNULER", color = TextMedium)
+                }
+            }
+        )
+    }
 }

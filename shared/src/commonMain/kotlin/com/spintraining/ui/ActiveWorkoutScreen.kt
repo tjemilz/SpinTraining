@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spintraining.data.WorkoutEntity
-import com.spintraining.model.Exercise
+import com.spintraining.model.ExerciseBlock
 import com.spintraining.model.ExerciseHelper
 
 @Composable
@@ -27,6 +27,7 @@ fun ActiveWorkoutScreen(
     onCancelWorkout: () -> Unit
 ) {
     var showAbandonDialog by remember { mutableStateOf(false) }
+
     BackHandler(enabled = true) {
         showAbandonDialog = true
     }
@@ -42,6 +43,8 @@ fun ActiveWorkoutScreen(
     val completedCount = checkedExercises.count { it }
     val progress = if (exercises.isNotEmpty()) completedCount.toFloat() / exercises.size else 0f
 
+    // Identifie le premier bloc non complété comme étant le "bloc actif"
+    val activeBlockIndex = checkedExercises.indexOfFirst { !it }
 
     Scaffold(
         modifier = Modifier
@@ -64,7 +67,7 @@ fun ActiveWorkoutScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary)
                     ) {
                         Text(
-                            text = "VALIDER LA SÉANCE (${completedCount}/${exercises.size})",
+                            text = "TERMINER LA SÉANCE (${completedCount}/${exercises.size})",
                             color = TextHigh,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Black,
@@ -79,7 +82,7 @@ fun ActiveWorkoutScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
             // En-tête HUD
             Row(
@@ -98,7 +101,7 @@ fun ActiveWorkoutScreen(
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = workout.sportType.tag,
+                                text = "${workout.sportType.tag} • ${workout.category.uppercase()}",
                                 color = AccentPrimary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Black,
@@ -106,7 +109,7 @@ fun ActiveWorkoutScreen(
                             )
                         }
                         Text(
-                            text = "TRACKING ACTIF",
+                            text = "TRACKING EN COURS",
                             color = TextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -118,7 +121,7 @@ fun ActiveWorkoutScreen(
                     Text(
                         text = workout.name,
                         color = TextHigh,
-                        fontSize = 22.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -136,7 +139,7 @@ fun ActiveWorkoutScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Barre de progression sportive
+            // Progression
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -167,90 +170,155 @@ fun ActiveWorkoutScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Liste des exercices façon cockpit avec champs dynamiques
+            // Liste des blocs avec mise en avant grand format du bloc actif
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                itemsIndexed(exercises) { index, exercise ->
+                itemsIndexed(exercises) { index, block ->
                     val isChecked = checkedExercises.getOrElse(index) { false }
+                    val isActive = (index == activeBlockIndex)
 
-                    Card(
-                        shape = ShapeCard,
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isChecked) AppSurface.copy(alpha = 0.5f) else AppSurface
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = 1.dp,
-                                color = if (isChecked) AccentSuccess.copy(alpha = 0.5f) else AppBorder,
-                                shape = ShapeCard
-                            )
-                            .clickable {
-                                if (index < checkedExercises.size) {
-                                    checkedExercises[index] = !isChecked
+                    if (isActive) {
+                        // --- CARTE DU BLOC ACTIF (GRAND FORMAT & ACCENTUÉ) ---
+                        Card(
+                            shape = ShapeCard,
+                            colors = CardDefaults.cardColors(containerColor = AppSurfaceElevated),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(2.dp, AccentPrimary, ShapeCard)
+                        ) {
+                            Column(modifier = Modifier.padding(18.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(AccentPrimary, ShapePill)
+                                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = "BLOC ACTUEL • ${block.phase.uppercase()}",
+                                            color = TextHigh,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 1.sp
+                                        )
+                                    }
+
+                                    if (block.restSeconds != null && block.restSeconds > 0) {
+                                        Text(
+                                            text = "Repos : ${block.restSeconds}s",
+                                            color = AccentPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                Text(
+                                    text = block.title,
+                                    color = TextHigh,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.5.sp
+                                )
+
+                                if (block.details.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = block.details,
+                                        color = TextHigh,
+                                        fontSize = 15.sp,
+                                        lineHeight = 22.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                Button(
+                                    onClick = { checkedExercises[index] = true },
+                                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                                    shape = ShapeButton,
+                                    colors = ButtonDefaults.buttonColors(containerColor = AccentSuccess)
+                                ) {
+                                    Text(
+                                        text = "VALIDER CE BLOC ✓",
+                                        color = AppBackground,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 13.sp,
+                                        letterSpacing = 1.sp
+                                    )
                                 }
                             }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isChecked) AccentSuccess else AppBackground)
-                                        .border(2.dp, if (isChecked) AccentSuccess else AppBorderBright, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (isChecked) {
-                                        Text("✓", color = AppBackground, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                        }
+                    } else {
+                        // --- CARTE STANDARD / COMPACTE (Passée ou à venir) ---
+                        Card(
+                            shape = ShapeCard,
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isChecked) AppSurface.copy(alpha = 0.4f) else AppSurface
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isChecked) AccentSuccess.copy(alpha = 0.3f) else AppBorder,
+                                    shape = ShapeCard
+                                )
+                                .clickable {
+                                    if (index < checkedExercises.size) {
+                                        checkedExercises[index] = !isChecked
                                     }
                                 }
-
-                                Spacer(modifier = Modifier.width(14.dp))
-
-                                Column {
-                                    Text(
-                                        text = "${index + 1}. ${exercise.name.uppercase()}",
-                                        color = if (isChecked) TextMuted else TextHigh,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.5.sp,
-                                        textDecoration = if (isChecked) TextDecoration.LineThrough else TextDecoration.None
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-
-                                    // Formatage dynamique des métriques selon la configuration personnalisée
-                                    val metrics = buildString {
-                                        val parts = exercise.fields.map { field ->
-                                            if (field.unit.isNotBlank()) {
-                                                "${field.value} ${field.unit.uppercase()}"
-                                            } else {
-                                                "${field.label.uppercase()}: ${field.value.uppercase()}"
-                                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isChecked) AccentSuccess else AppBackground)
+                                            .border(2.dp, if (isChecked) AccentSuccess else AppBorderBright, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isChecked) {
+                                            Text("✓", color = AppBackground, fontWeight = FontWeight.Black, fontSize = 11.sp)
                                         }
-                                        if (parts.isNotEmpty()) {
-                                            append(parts.joinToString(" • "))
-                                            append(" • ")
-                                        }
-                                        append("${exercise.restSeconds}S REPOS")
                                     }
 
-                                    Text(
-                                        text = metrics,
-                                        color = if (isChecked) TextMuted else AccentPrimary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.5.sp
-                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+
+                                    Column {
+                                        Text(
+                                            text = "${block.phase.uppercase()} : ${block.title}",
+                                            color = if (isChecked) TextMuted else TextMedium,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            textDecoration = if (isChecked) TextDecoration.LineThrough else TextDecoration.None
+                                        )
+                                        if (block.details.isNotBlank() && !isChecked) {
+                                            Text(
+                                                text = block.details,
+                                                color = TextMuted,
+                                                fontSize = 11.sp,
+                                                lineHeight = 15.sp,
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
