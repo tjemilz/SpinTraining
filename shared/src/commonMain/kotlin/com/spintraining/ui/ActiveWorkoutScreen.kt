@@ -26,6 +26,11 @@ fun ActiveWorkoutScreen(
     onCompleteWorkout: () -> Unit,
     onCancelWorkout: () -> Unit
 ) {
+    var showAbandonDialog by remember { mutableStateOf(false) }
+    BackHandler(enabled = true) {
+        showAbandonDialog = true
+    }
+
     val exercises = remember(workout.detailsJson) {
         ExerciseHelper.decode(workout.detailsJson)
     }
@@ -37,7 +42,6 @@ fun ActiveWorkoutScreen(
     val completedCount = checkedExercises.count { it }
     val progress = if (exercises.isNotEmpty()) completedCount.toFloat() / exercises.size else 0f
 
-    var showAbandonDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier

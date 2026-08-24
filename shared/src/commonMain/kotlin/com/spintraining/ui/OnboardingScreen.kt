@@ -20,6 +20,11 @@ fun OnboardingScreen(
     onFinishOnboarding: (selectedSports: Set<SportType>, cycleDays: Int) -> Unit
 ) {
     var step by remember { mutableStateOf(1) }
+
+    // Si on est à l'étape 2, le geste retour revient à l'étape 1
+    BackHandler(enabled = step > 1) {
+        step--
+    }
     var selectedSports by remember { mutableStateOf(setOf(SportType.MUSCULATION)) }
     var cycleDays by remember { mutableStateOf(7) }
 

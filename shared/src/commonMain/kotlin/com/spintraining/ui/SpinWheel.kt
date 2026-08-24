@@ -1,7 +1,7 @@
 package com.spintraining.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -34,25 +34,47 @@ fun SpinWheel(
 ) {
     val rotation = remember { Animatable(0f) }
 
-    // Nuances de contraste technique pour le cadran
     val segmentShades = listOf(
         Color(0xFF1E222D),
-        Color(0xFF262C3A),
-        Color(0xFF181B24),
-        Color(0xFF2B3242)
+        Color(0xFF282F3E),
+        Color(0xFF171A23),
+        Color(0xFF2E3648)
     )
 
     LaunchedEffect(isSpinning) {
         if (isSpinning && items.isNotEmpty()) {
             val winningIndex = Random.nextInt(items.size)
-            val degreesPerSlice = 360f / items.size
-            val targetDegrees = rotation.value + 2160f + (winningIndex * degreesPerSlice) + (degreesPerSlice / 2)
+            val sliceAngle = 360f / items.size
+
+            // Variation naturelle confinée au centre du secteur (évite les bordures)
+            val maxJitter = sliceAngle * 0.20f
+            val jitter = if (items.size > 1) {
+                Random.nextDouble(-maxJitter.toDouble(), maxJitter.toDouble()).toFloat()
+            } else 0f
+
+            // Angle du centre du secteur gagnant dans le repère de la roue
+            val sliceCenterAngle = (winningIndex * sliceAngle) + (sliceAngle / 2f) + jitter
+
+            // Le pointeur est à 12h (270° dans le canvas Compose)
+            // On veut : sliceCenterAngle + targetRotation = 270° (mod 360°)
+            val currentRotation = rotation.value
+            val currentMod = ((currentRotation % 360f) + 360f) % 360f
+            val desiredMod = ((270f - sliceCenterAngle) % 360f + 360f) % 360f
+
+            var delta = desiredMod - currentMod
+            if (delta < 0f) {
+                delta += 360f
+            }
+
+            // 6 tours complets d'inertie + delta d'alignement
+            val fullTurns = 6 * 360f
+            val targetDegrees = currentRotation + fullTurns + delta
 
             rotation.animateTo(
                 targetValue = targetDegrees,
                 animationSpec = tween(
-                    durationMillis = 2800,
-                    easing = FastOutSlowInEasing
+                    durationMillis = 3000,
+                    easing = CubicBezierEasing(0.12f, 0.85f, 0.25f, 1.0f) // Décélération sportive
                 )
             )
 
@@ -69,7 +91,7 @@ fun SpinWheel(
             val radius = canvasSize / 2
             val center = Offset(size.width / 2, size.height / 2)
 
-            // 1. Anneau extérieur fixe de mesure
+            // 1. Fond du cadran
             drawCircle(
                 color = AppSurface,
                 radius = radius,
@@ -98,7 +120,7 @@ fun SpinWheel(
                             size = Size(canvasSize, canvasSize)
                         )
 
-                        // Lignes de séparation de secteur ultra-fines
+                        // Lignes de séparation nettes
                         drawArc(
                             color = AppBackground,
                             startAngle = startAngle,
@@ -112,7 +134,7 @@ fun SpinWheel(
                 }
             }
 
-            // 3. Cadran intérieur sombre
+            // 3. Moyeu central
             drawCircle(
                 color = AppBackground,
                 radius = radius * 0.55f,
@@ -125,7 +147,7 @@ fun SpinWheel(
                 style = Stroke(width = if (isSpinning) 2.dp.toPx() else 1.dp.toPx())
             )
 
-            // 4. Graduations techniques sportives
+            // 4. Graduations techniques
             val tickCount = 24
             val tickAngle = 360f / tickCount
             for (i in 0 until tickCount) {
@@ -150,7 +172,7 @@ fun SpinWheel(
             }
         }
 
-        // Texte au centre du cadran
+        // Texte au centre
         Text(
             text = if (isSpinning) "CALIBRAGE" else "DISPO : ${items.size}",
             color = if (isSpinning) AccentPrimary else TextMedium,
@@ -159,7 +181,7 @@ fun SpinWheel(
             letterSpacing = 1.5.sp
         )
 
-        // Pointeur laser supérieur
+        // Pointeur laser supérieur à 12h
         Canvas(modifier = Modifier.size(260.dp)) {
             val topCenter = Offset(size.width / 2, 4.dp.toPx())
             val pointerPath = Path().apply {

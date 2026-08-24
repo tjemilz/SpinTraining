@@ -1,5 +1,6 @@
 package com.spintraining.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,13 +8,19 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -33,16 +40,23 @@ fun WorkoutListScreen(
     enabledSports: Set<SportType>,
     onBack: () -> Unit
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    var selectedSport by remember(enabledSports) {
-        mutableStateOf(enabledSports.firstOrNull() ?: SportType.MUSCULATION)
+    // Intercepte le geste de retour Android
+    BackHandler(enabled = true) {
+        onBack()
     }
+    val coroutineScope = rememberCoroutineScope()
+    val sportsList = remember(enabledSports) { enabledSports.toList() }
+
+    val pagerState = rememberPagerState(
+        initialPage = 0,
+        pageCount = { sportsList.size }
+    )
+
+    val currentSport = sportsList.getOrElse(pagerState.currentPage) { SportType.MUSCULATION }
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var workoutToEdit by remember { mutableStateOf<WorkoutEntity?>(null) }
     var workoutToDelete by remember { mutableStateOf<WorkoutEntity?>(null) }
-
-    val workouts by repository.getWorkoutsBySport(selectedSport).collectAsState(initial = emptyList())
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -65,21 +79,54 @@ fun WorkoutListScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
+            // Barre supérieure avec flèche retour vectorielle parfaitement centrée
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
             ) {
-                IconButton(
-                    onClick = onBack,
+                Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .background(AppSurface, ShapePill)
-                        .border(1.dp, AppBorder, ShapePill)
+                        .clip(CircleShape)
+                        .background(AppSurface)
+                        .border(1.dp, AppBorder, CircleShape)
+                        .clickable { onBack() },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("←", color = TextHigh, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Canvas(modifier = Modifier.size(14.dp)) {
+                        val stroke = 2.dp.toPx()
+                        val w = size.width
+                        val h = size.height
+                        val cy = h / 2f
+                        // Ligne horizontale
+                        drawLine(
+                            color = TextHigh,
+                            start = Offset(0f, cy),
+                            end = Offset(w, cy),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round
+                        )
+                        // Pointe haute
+                        drawLine(
+                            color = TextHigh,
+                            start = Offset(0f, cy),
+                            end = Offset(w * 0.45f, cy - h * 0.4f),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round
+                        )
+                        // Pointe basse
+                        drawLine(
+                            color = TextHigh,
+                            start = Offset(0f, cy),
+                            end = Offset(w * 0.45f, cy + h * 0.4f),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round
+                        )
+                    }
                 }
+
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = "CATALOGUE SÉANCES",
@@ -90,43 +137,60 @@ fun WorkoutListScreen(
                 )
             }
 
+            // Sélecteur synchronisé avec le Pager
             SportSelector(
-                availableSports = enabledSports.toList(),
-                selectedSport = selectedSport,
-                onSportSelected = { selectedSport = it }
+                availableSports = sportsList,
+                selectedSport = currentSport,
+                onSportSelected = { sport ->
+                    val index = sportsList.indexOf(sport)
+                    if (index >= 0) {
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(index)
+                        }
+                    }
+                }
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            if (workouts.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "AUCUNE SÉANCE ENREGISTRÉE POUR ${selectedSport.displayName.uppercase()}",
-                        color = TextMuted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(workouts, key = { it.id }) { workout ->
-                        WorkoutRowCard(
-                            workout = workout,
-                            onEdit = { workoutToEdit = workout },
-                            onDelete = { workoutToDelete = workout }
+            // Pages de séances scrollables horizontalement (swipe) et verticalement
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) { pageIndex ->
+                val sport = sportsList[pageIndex]
+                val workouts by repository.getWorkoutsBySport(sport).collectAsState(initial = emptyList())
+
+                if (workouts.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "AUCUNE SÉANCE ENREGISTRÉE POUR ${sport.displayName.uppercase()}",
+                            color = TextMuted,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(workouts, key = { it.id }) { workout ->
+                            WorkoutRowCard(
+                                workout = workout,
+                                onEdit = { workoutToEdit = workout },
+                                onDelete = { workoutToDelete = workout }
+                            )
+                        }
                     }
                 }
             }
@@ -136,12 +200,12 @@ fun WorkoutListScreen(
     if (showCreateDialog) {
         WorkoutEditorDialog(
             repository = repository,
-            sportType = selectedSport,
+            sportType = currentSport,
             initialWorkout = null,
             onDismiss = { showCreateDialog = false },
             onConfirm = { id, name, duration, exercises ->
                 coroutineScope.launch {
-                    repository.saveWorkout(id, name, selectedSport, duration, exercises)
+                    repository.saveWorkout(id, name, currentSport, duration, exercises)
                     showCreateDialog = false
                 }
             }
@@ -168,10 +232,20 @@ fun WorkoutListScreen(
             onDismissRequest = { workoutToDelete = null },
             containerColor = AppSurface,
             title = {
-                Text("SUPPRIMER LA SÉANCE ?", color = TextHigh, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text(
+                    text = "SUPPRIMER LA SÉANCE ?",
+                    color = TextHigh,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.sp
+                )
             },
             text = {
-                Text("Confirmez la suppression définitive de \"${workout.name}\".", color = TextMedium, fontSize = 13.sp)
+                Text(
+                    text = "Confirmez la suppression définitive de \"${workout.name}\".",
+                    color = TextMedium,
+                    fontSize = 13.sp
+                )
             },
             confirmButton = {
                 Button(
@@ -395,7 +469,6 @@ fun WorkoutEditorDialog(
                     }
                 }
 
-                // --- CARROUSEL HORIZONTAL SCROLLABLE DE TOUS LES TEMPLATES ---
                 if (templates.isNotEmpty()) {
                     Column {
                         Text(
@@ -440,7 +513,6 @@ fun WorkoutEditorDialog(
                     }
                 }
 
-                // --- FORMULAIRE D'AJOUT D'EXERCICE ---
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

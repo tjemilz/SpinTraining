@@ -6,6 +6,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,20 +34,31 @@ fun HomeScreen(
     onNavigateToWorkouts: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val sportsList = remember(enabledSports) { enabledSports.toList() }
 
-    var selectedSport by remember(enabledSports) {
-        mutableStateOf(enabledSports.firstOrNull() ?: SportType.MUSCULATION)
-    }
+    val pagerState = rememberPagerState(
+        initialPage = 0,
+        pageCount = { sportsList.size }
+    )
+
+    val currentSport = sportsList.getOrElse(pagerState.currentPage) { SportType.MUSCULATION }
+
     var drawnWorkout by remember { mutableStateOf<WorkoutEntity?>(null) }
     var isSpinning by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
     var availableWorkouts by remember { mutableStateOf<List<WorkoutEntity>>(emptyList()) }
 
-    LaunchedEffect(selectedSport, drawnWorkout, cycleDays) {
+    // Rechargement des séances disponibles quand la page active change
+    LaunchedEffect(pagerState.currentPage, drawnWorkout, cycleDays, sportsList) {
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val cycleMs = cycleDays.toLong() * 24 * 60 * 60 * 1000
-        availableWorkouts = repository.getAvailableWorkouts(selectedSport, nowMs - cycleMs)
+        availableWorkouts = repository.getAvailableWorkouts(currentSport, nowMs - cycleMs)
+    }
+
+    // Réinitialise la séance tirée si l'utilisateur change de page en swipant
+    LaunchedEffect(pagerState.currentPage) {
+        drawnWorkout = null
     }
 
     Column(
@@ -94,98 +107,114 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
 
+            // Sélecteur synchronisé avec le Pager
             SportSelector(
-                availableSports = enabledSports.toList(),
-                selectedSport = selectedSport,
-                onSportSelected = {
+                availableSports = sportsList,
+                selectedSport = currentSport,
+                onSportSelected = { sport ->
                     if (!isSpinning) {
-                        selectedSport = it
-                        drawnWorkout = null
+                        val index = sportsList.indexOf(sport)
+                        if (index >= 0) {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(index)
+                            }
+                        }
                     }
                 }
             )
         }
 
-        // --- CENTRE : CADRAN ET DÉCLENCHEUR ---
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            SpinWheel(
-                items = availableWorkouts,
-                isSpinning = isSpinning,
-                onSpinFinished = { winner ->
-                    drawnWorkout = winner
-                    isSpinning = false
-                }
-            )
+        // --- CENTRE : PAGER SWIPEABLE ---
+        HorizontalPager(
+            state = pagerState,
+            userScrollEnabled = !isSpinning,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) { pageIndex ->
+            val pageSport = sportsList[pageIndex]
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Button(
-                onClick = {
-                    if (!isSpinning && availableWorkouts.isNotEmpty()) {
-                        drawnWorkout = null
-                        isSpinning = true
-                    }
-                },
-                enabled = !isSpinning && availableWorkouts.isNotEmpty(),
-                modifier = Modifier
-                    .height(50.dp)
-                    .fillMaxWidth(0.65f),
-                shape = ShapeButton,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentPrimary,
-                    disabledContainerColor = AppSurface
-                )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxSize()
             ) {
-                Text(
-                    text = if (isSpinning) "CALIBRAGE EN COURS..." else "LANCER LE TIRAGE",
-                    color = if (availableWorkouts.isNotEmpty()) TextHigh else TextMuted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
+                SpinWheel(
+                    items = availableWorkouts,
+                    isSpinning = isSpinning && pageIndex == pagerState.currentPage,
+                    onSpinFinished = { winner ->
+                        drawnWorkout = winner
+                        isSpinning = false
+                    }
                 )
-            }
 
-            Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-            if (availableWorkouts.isEmpty() && !isSpinning) {
-                Card(
-                    shape = ShapeCard,
-                    colors = CardDefaults.cardColors(containerColor = AppSurface),
+                Button(
+                    onClick = {
+                        if (!isSpinning && availableWorkouts.isNotEmpty()) {
+                            drawnWorkout = null
+                            isSpinning = true
+                        }
+                    },
+                    enabled = !isSpinning && availableWorkouts.isNotEmpty(),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, AccentSuccess.copy(alpha = 0.5f), ShapeCard)
+                        .height(50.dp)
+                        .fillMaxWidth(0.68f),
+                    shape = ShapeButton,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AccentPrimary,
+                        disabledContainerColor = AppSurface
+                    )
                 ) {
                     Text(
-                        text = "Tu as effectué toutes tes séances pour ta durée de cycle, félicitations !",
-                        color = AccentSuccess,
+                        text = if (isSpinning) "CALIBRAGE EN COURS..." else "LANCER (${pageSport.tag})",
+                        color = if (availableWorkouts.isNotEmpty()) TextHigh else TextMuted,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        letterSpacing = 0.3.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp)
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
                     )
                 }
-            }
 
-            AnimatedVisibility(
-                visible = drawnWorkout != null && !isSpinning,
-                enter = fadeIn() + slideInVertically { it / 2 }
-            ) {
-                drawnWorkout?.let { workout ->
-                    WorkoutResultBriefCard(
-                        workout = workout,
-                        onStart = {
-                            coroutineScope.launch {
-                                repository.startActiveWorkout(workout.id)
-                                onStartWorkout(workout)
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (availableWorkouts.isEmpty() && !isSpinning) {
+                    Card(
+                        shape = ShapeCard,
+                        colors = CardDefaults.cardColors(containerColor = AppSurface),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, AccentSuccess.copy(alpha = 0.5f), ShapeCard)
+                    ) {
+                        Text(
+                            text = "Tu as effectué toutes tes séances pour ta durée de cycle, félicitations !",
+                            color = AccentSuccess,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            letterSpacing = 0.3.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp)
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = drawnWorkout != null && !isSpinning,
+                    enter = fadeIn() + slideInVertically { it / 2 }
+                ) {
+                    drawnWorkout?.let { workout ->
+                        WorkoutResultBriefCard(
+                            workout = workout,
+                            onStart = {
+                                coroutineScope.launch {
+                                    repository.startActiveWorkout(workout.id)
+                                    onStartWorkout(workout)
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }
@@ -194,7 +223,9 @@ fun HomeScreen(
         OutlinedButton(
             onClick = onNavigateToWorkouts,
             enabled = !isSpinning,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
             shape = ShapeButton,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = TextHigh),
             border = androidx.compose.foundation.BorderStroke(1.dp, AppBorder)
@@ -219,7 +250,7 @@ fun HomeScreen(
                     drawnWorkout = null
                     val nowMs = Clock.System.now().toEpochMilliseconds()
                     val cycleMs = cycleDays.toLong() * 24 * 60 * 60 * 1000
-                    availableWorkouts = repository.getAvailableWorkouts(selectedSport, nowMs - cycleMs)
+                    availableWorkouts = repository.getAvailableWorkouts(currentSport, nowMs - cycleMs)
                 }
             },
             onDismiss = { showSettingsDialog = false },
@@ -248,55 +279,51 @@ fun WorkoutResultBriefCard(
             .border(1.dp, AppBorderBright, ShapeCard)
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Box(
+                modifier = Modifier
+                    .background(AccentPrimaryDim, ShapePill)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .background(AccentPrimaryDim, ShapePill)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "SÉANCE SÉLECTIONNÉE",
-                        color = AccentPrimary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
-                    )
-                }
+                Text(
+                    text = "SÉANCE SÉLECTIONNÉE",
+                    color = AccentPrimary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.sp
+                )
             }
 
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = workout.name,
                 color = TextHigh,
-                fontSize = 18.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = "${workout.durationMinutes} MIN ESTIMÉES  •  ${exercises.size} EXERCICES",
                 color = TextMedium,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.5.sp
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Button(
                 onClick = onStart,
                 colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
                 shape = ShapeButton,
-                modifier = Modifier.fillMaxWidth().height(46.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
             ) {
                 Text(
                     text = "DÉMARRER L'ENTRAÎNEMENT",
                     color = TextHigh,
                     fontWeight = FontWeight.Black,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 1.sp
                 )
             }

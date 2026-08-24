@@ -27,6 +27,9 @@ fun ExerciseTemplatesScreen(
     enabledSports: Set<SportType>,
     onBack: () -> Unit
 ) {
+    BackHandler(enabled = true) {
+        onBack()
+    }
     val coroutineScope = rememberCoroutineScope()
     var selectedSport by remember(enabledSports) {
         mutableStateOf(enabledSports.firstOrNull() ?: SportType.MUSCULATION)
