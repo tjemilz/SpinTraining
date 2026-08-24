@@ -1,0 +1,174 @@
+package com.spintraining.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spintraining.data.WorkoutEntity
+import kotlin.random.Random
+
+@Composable
+fun SpinWheel(
+    items: List<WorkoutEntity>,
+    isSpinning: Boolean,
+    onSpinFinished: (WorkoutEntity) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val rotation = remember { Animatable(0f) }
+
+    // Nuances de contraste technique pour le cadran
+    val segmentShades = listOf(
+        Color(0xFF1E222D),
+        Color(0xFF262C3A),
+        Color(0xFF181B24),
+        Color(0xFF2B3242)
+    )
+
+    LaunchedEffect(isSpinning) {
+        if (isSpinning && items.isNotEmpty()) {
+            val winningIndex = Random.nextInt(items.size)
+            val degreesPerSlice = 360f / items.size
+            val targetDegrees = rotation.value + 2160f + (winningIndex * degreesPerSlice) + (degreesPerSlice / 2)
+
+            rotation.animateTo(
+                targetValue = targetDegrees,
+                animationSpec = tween(
+                    durationMillis = 2800,
+                    easing = FastOutSlowInEasing
+                )
+            )
+
+            onSpinFinished(items[winningIndex])
+        }
+    }
+
+    Box(
+        modifier = modifier.size(260.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(240.dp)) {
+            val canvasSize = size.minDimension
+            val radius = canvasSize / 2
+            val center = Offset(size.width / 2, size.height / 2)
+
+            // 1. Anneau extérieur fixe de mesure
+            drawCircle(
+                color = AppSurface,
+                radius = radius,
+                center = center
+            )
+            drawCircle(
+                color = AppBorder,
+                radius = radius,
+                center = center,
+                style = Stroke(width = 2.dp.toPx())
+            )
+
+            // 2. Secteurs rotatifs
+            if (items.isNotEmpty()) {
+                val sliceAngle = 360f / items.size
+
+                rotate(rotation.value, pivot = center) {
+                    items.indices.forEach { index ->
+                        val startAngle = index * sliceAngle
+                        drawArc(
+                            color = segmentShades[index % segmentShades.size],
+                            startAngle = startAngle,
+                            sweepAngle = sliceAngle,
+                            useCenter = true,
+                            topLeft = Offset((size.width - canvasSize) / 2, (size.height - canvasSize) / 2),
+                            size = Size(canvasSize, canvasSize)
+                        )
+
+                        // Lignes de séparation de secteur ultra-fines
+                        drawArc(
+                            color = AppBackground,
+                            startAngle = startAngle,
+                            sweepAngle = sliceAngle,
+                            useCenter = true,
+                            topLeft = Offset((size.width - canvasSize) / 2, (size.height - canvasSize) / 2),
+                            size = Size(canvasSize, canvasSize),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+                }
+            }
+
+            // 3. Cadran intérieur sombre
+            drawCircle(
+                color = AppBackground,
+                radius = radius * 0.55f,
+                center = center
+            )
+            drawCircle(
+                color = if (isSpinning) AccentPrimary else AppBorderBright,
+                radius = radius * 0.55f,
+                center = center,
+                style = Stroke(width = if (isSpinning) 2.dp.toPx() else 1.dp.toPx())
+            )
+
+            // 4. Graduations techniques sportives
+            val tickCount = 24
+            val tickAngle = 360f / tickCount
+            for (i in 0 until tickCount) {
+                val angleRad = (i * tickAngle) * (kotlin.math.PI / 180.0)
+                val outerR = radius * 0.95f
+                val innerR = if (i % 6 == 0) radius * 0.85f else radius * 0.90f
+                val start = Offset(
+                    center.x + (innerR * kotlin.math.cos(angleRad)).toFloat(),
+                    center.y + (innerR * kotlin.math.sin(angleRad)).toFloat()
+                )
+                val end = Offset(
+                    center.x + (outerR * kotlin.math.cos(angleRad)).toFloat(),
+                    center.y + (outerR * kotlin.math.sin(angleRad)).toFloat()
+                )
+                drawLine(
+                    color = if (i % 6 == 0) AccentPrimary else AppBorderBright,
+                    start = start,
+                    end = end,
+                    strokeWidth = 1.5.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+
+        // Texte au centre du cadran
+        Text(
+            text = if (isSpinning) "CALIBRAGE" else "DISPO : ${items.size}",
+            color = if (isSpinning) AccentPrimary else TextMedium,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 1.5.sp
+        )
+
+        // Pointeur laser supérieur
+        Canvas(modifier = Modifier.size(260.dp)) {
+            val topCenter = Offset(size.width / 2, 4.dp.toPx())
+            val pointerPath = Path().apply {
+                moveTo(topCenter.x - 8.dp.toPx(), topCenter.y)
+                lineTo(topCenter.x + 8.dp.toPx(), topCenter.y)
+                lineTo(topCenter.x, topCenter.y + 18.dp.toPx())
+                close()
+            }
+            drawPath(path = pointerPath, color = AccentPrimary)
+        }
+    }
+}
