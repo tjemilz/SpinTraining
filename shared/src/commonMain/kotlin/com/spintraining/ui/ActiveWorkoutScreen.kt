@@ -26,6 +26,7 @@ fun ActiveWorkoutScreen(
     onCompleteWorkout: () -> Unit,
     onCancelWorkout: () -> Unit
 ) {
+    val hapticManager = rememberAppHapticManager()
     var showAbandonDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = true) {
@@ -42,8 +43,6 @@ fun ActiveWorkoutScreen(
 
     val completedCount = checkedExercises.count { it }
     val progress = if (exercises.isNotEmpty()) completedCount.toFloat() / exercises.size else 0f
-
-    // Identifie le premier bloc non complété comme étant le "bloc actif"
     val activeBlockIndex = checkedExercises.indexOfFirst { !it }
 
     Scaffold(
@@ -61,7 +60,10 @@ fun ActiveWorkoutScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Button(
-                        onClick = onCompleteWorkout,
+                        onClick = {
+                            hapticManager.perform(HapticType.WINNER)
+                            onCompleteWorkout()
+                        },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = ShapeButton,
                         colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary)
@@ -170,7 +172,7 @@ fun ActiveWorkoutScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Liste des blocs avec mise en avant grand format du bloc actif
+            // Liste des blocs
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -180,7 +182,7 @@ fun ActiveWorkoutScreen(
                     val isActive = (index == activeBlockIndex)
 
                     if (isActive) {
-                        // --- CARTE DU BLOC ACTIF (GRAND FORMAT & ACCENTUÉ) ---
+                        // --- CARTE DU BLOC ACTIF ---
                         Card(
                             shape = ShapeCard,
                             colors = CardDefaults.cardColors(containerColor = AppSurfaceElevated),
@@ -242,7 +244,11 @@ fun ActiveWorkoutScreen(
                                 Spacer(modifier = Modifier.height(16.dp))
 
                                 Button(
-                                    onClick = { checkedExercises[index] = true },
+                                    onClick = {
+                                        // Déclenchement de la double impulsion de succès
+                                        hapticManager.perform(HapticType.SUCCESS)
+                                        checkedExercises[index] = true
+                                    },
                                     modifier = Modifier.fillMaxWidth().height(46.dp),
                                     shape = ShapeButton,
                                     colors = ButtonDefaults.buttonColors(containerColor = AccentSuccess)
@@ -258,7 +264,7 @@ fun ActiveWorkoutScreen(
                             }
                         }
                     } else {
-                        // --- CARTE STANDARD / COMPACTE (Passée ou à venir) ---
+                        // --- CARTE STANDARD / COMPACTE ---
                         Card(
                             shape = ShapeCard,
                             colors = CardDefaults.cardColors(
@@ -273,7 +279,11 @@ fun ActiveWorkoutScreen(
                                 )
                                 .clickable {
                                     if (index < checkedExercises.size) {
-                                        checkedExercises[index] = !isChecked
+                                        val newState = !isChecked
+                                        checkedExercises[index] = newState
+                                        if (newState) {
+                                            hapticManager.perform(HapticType.CLICK)
+                                        }
                                     }
                                 }
                         ) {
