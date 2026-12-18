@@ -29,17 +29,3 @@ data class AppSettingEntity(
     val key: String,
     val value: String
 )
-
-// Table 4 : Bibliothèque de templates d'exercices prédéfinis
-@Entity(tableName = "exercise_templates")
-data class ExerciseTemplateEntity(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0,
-    val name: String,
-    val sportType: SportType,
-    val defaultSets: Int = 3,
-    val defaultReps: Int? = 10,
-    val defaultWeightKg: Double? = null,
-    val defaultRestSeconds: Int = 60,
-    val defaultDistanceMeters: Int? = null
-)
