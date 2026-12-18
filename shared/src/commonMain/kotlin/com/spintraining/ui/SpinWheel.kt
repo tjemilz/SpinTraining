@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -32,6 +33,7 @@ fun SpinWheel(
     onSpinFinished: (WorkoutEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val hapticManager = rememberAppHapticManager()
     val rotation = remember { Animatable(0f) }
 
     val segmentShades = listOf(
@@ -40,6 +42,22 @@ fun SpinWheel(
         Color(0xFF171A23),
         Color(0xFF2E3648)
     )
+
+    // Déclenchement d'un cran haptique synchronisé à chaque passage de secteur pendant la rotation
+    LaunchedEffect(isSpinning, items.size) {
+        if (isSpinning && items.isNotEmpty()) {
+            val sliceAngle = 360f / items.size
+            var lastSector = (rotation.value / sliceAngle).toInt()
+
+            snapshotFlow { (rotation.value / sliceAngle).toInt() }
+                .collect { currentSector ->
+                    if (currentSector != lastSector) {
+                        lastSector = currentSector
+                        hapticManager.perform(HapticType.TICK)
+                    }
+                }
+        }
+    }
 
     LaunchedEffect(isSpinning) {
         if (isSpinning && items.isNotEmpty()) {
@@ -56,7 +74,6 @@ fun SpinWheel(
             val sliceCenterAngle = (winningIndex * sliceAngle) + (sliceAngle / 2f) + jitter
 
             // Le pointeur est à 12h (270° dans le canvas Compose)
-            // On veut : sliceCenterAngle + targetRotation = 270° (mod 360°)
             val currentRotation = rotation.value
             val currentMod = ((currentRotation % 360f) + 360f) % 360f
             val desiredMod = ((270f - sliceCenterAngle) % 360f + 360f) % 360f
@@ -78,6 +95,8 @@ fun SpinWheel(
                 )
             )
 
+            // Vibration finale de tirage gagnant
+            hapticManager.perform(HapticType.WINNER)
             onSpinFinished(items[winningIndex])
         }
     }

@@ -6,7 +6,15 @@ import com.spintraining.model.SportType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Clock
 
+data class RestTimer(val endsAtMs: Long, val totalSeconds: Int)
+
 class WorkoutRepository(private val dao: WorkoutDao) {
+
+    private companion object {
+        const val KEY_ACTIVE_WORKOUT = "active_workout_id"
+        const val KEY_ACTIVE_PROGRESS = "active_workout_progress"
+        const val KEY_ACTIVE_REST = "active_workout_rest"
+    }
 
     fun getWorkoutsBySport(sport: SportType): Flow<List<WorkoutEntity>> {
         return dao.getWorkoutsBySport(sport)
@@ -59,16 +67,52 @@ class WorkoutRepository(private val dao: WorkoutDao) {
     }
 
     // --- Session Recovery ---
+    // Progress and rest are prefixed with the workout id so stale values from another session are ignored.
     suspend fun startActiveWorkout(workoutId: Long) {
-        dao.saveSetting(AppSettingEntity("active_workout_id", workoutId.toString()))
+        dao.deleteSetting(KEY_ACTIVE_PROGRESS)
+        dao.deleteSetting(KEY_ACTIVE_REST)
+        dao.saveSetting(AppSettingEntity(KEY_ACTIVE_WORKOUT, workoutId.toString()))
     }
 
     suspend fun clearActiveWorkout() {
-        dao.deleteSetting("active_workout_id")
+        dao.deleteSetting(KEY_ACTIVE_WORKOUT)
+        dao.deleteSetting(KEY_ACTIVE_PROGRESS)
+        dao.deleteSetting(KEY_ACTIVE_REST)
+    }
+
+    suspend fun getActiveProgress(workoutId: Long): Set<Int> {
+        val payload = readScoped(KEY_ACTIVE_PROGRESS, workoutId) ?: return emptySet()
+        return payload.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+    }
+
+    suspend fun saveActiveProgress(workoutId: Long, completedBlocks: Set<Int>) {
+        val payload = completedBlocks.sorted().joinToString(",")
+        dao.saveSetting(AppSettingEntity(KEY_ACTIVE_PROGRESS, "$workoutId|$payload"))
+    }
+
+    suspend fun getActiveRest(workoutId: Long): RestTimer? {
+        val parts = readScoped(KEY_ACTIVE_REST, workoutId)?.split(",") ?: return null
+        val endsAt = parts.getOrNull(0)?.toLongOrNull() ?: return null
+        val total = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        return RestTimer(endsAt, total)
+    }
+
+    suspend fun saveActiveRest(workoutId: Long, rest: RestTimer?) {
+        if (rest == null) {
+            dao.deleteSetting(KEY_ACTIVE_REST)
+        } else {
+            dao.saveSetting(AppSettingEntity(KEY_ACTIVE_REST, "$workoutId|${rest.endsAtMs},${rest.totalSeconds}"))
+        }
+    }
+
+    private suspend fun readScoped(key: String, workoutId: Long): String? {
+        val raw = dao.getSetting(key) ?: return null
+        val id = raw.substringBefore('|', missingDelimiterValue = "")
+        return if (id.toLongOrNull() == workoutId) raw.substringAfter('|') else null
     }
 
     suspend fun getActiveWorkout(): WorkoutEntity? {
-        val rawId = dao.getSetting("active_workout_id") ?: return null
+        val rawId = dao.getSetting(KEY_ACTIVE_WORKOUT) ?: return null
         val id = rawId.toLongOrNull() ?: return null
         return dao.getWorkoutById(id)
     }

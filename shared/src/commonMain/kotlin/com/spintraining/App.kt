@@ -106,6 +106,7 @@ fun App(repository: WorkoutRepository) {
             AppScreen.ACTIVE_WORKOUT -> {
                 activeWorkout?.let { workout ->
                     ActiveWorkoutScreen(
+                        repository = repository,
                         workout = workout,
                         onCompleteWorkout = {
                             coroutineScope.launch {
