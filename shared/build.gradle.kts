@@ -52,6 +52,10 @@ kotlin {
             implementation(libs.datastore.preferences.core)
         }
 
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.appcompat)
