@@ -143,7 +143,7 @@ class WorkoutRepository(private val dao: WorkoutDao) {
     }
 
     // --- 1. Catégories de Séances ---
-    fun getDefaultCategoriesForSport(sport: SportType): List<String> {
+    private fun getDefaultCategoriesForSport(sport: SportType): List<String> {
         return when (sport) {
             SportType.NATATION -> listOf("Vitesse", "Endurance", "Technique", "4 Nages", "Récup")
             SportType.MUSCULATION -> listOf("Push", "Pull", "Legs", "Upper", "Full Body")
@@ -166,7 +166,7 @@ class WorkoutRepository(private val dao: WorkoutDao) {
     }
 
     // --- 2. Catégories d'Exercices ---
-    fun getDefaultExerciseCategoriesForSport(sport: SportType): List<String> {
+    private fun getDefaultExerciseCategoriesForSport(sport: SportType): List<String> {
         return when (sport) {
             SportType.NATATION -> listOf("Échauffement", "Série", "Jambes", "Technique", "Pyramide", "Sprint", "Récupération")
             SportType.MUSCULATION -> listOf("Échauffement", "Principal", "Série", "Accessoire", "Superset", "Finisher", "Étirements")
