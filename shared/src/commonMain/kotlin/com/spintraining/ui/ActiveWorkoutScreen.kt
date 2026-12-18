@@ -16,18 +16,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.spintraining.data.RestTimer
 import com.spintraining.data.WorkoutEntity
-import com.spintraining.model.ExerciseBlock
+import com.spintraining.data.WorkoutRepository
 import com.spintraining.model.ExerciseHelper
+import com.spintraining.model.WorkoutTextParser
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 @Composable
 fun ActiveWorkoutScreen(
+    repository: WorkoutRepository,
     workout: WorkoutEntity,
     onCompleteWorkout: () -> Unit,
     onCancelWorkout: () -> Unit
 ) {
     val hapticManager = rememberAppHapticManager()
+    val coroutineScope = rememberCoroutineScope()
     var showAbandonDialog by remember { mutableStateOf(false) }
+    var showFinishDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = true) {
         showAbandonDialog = true
@@ -37,13 +45,43 @@ fun ActiveWorkoutScreen(
         ExerciseHelper.decode(workout.detailsJson)
     }
 
-    val checkedExercises = remember { mutableStateListOf<Boolean>().apply {
-        addAll(List(exercises.size) { false })
-    }}
+    // null tant que la progression sauvegardée n'est pas chargée (évite un flash à 0 %).
+    var completedBlocks by remember { mutableStateOf<Set<Int>?>(null) }
+    var rest by remember { mutableStateOf<RestTimer?>(null) }
 
-    val completedCount = checkedExercises.count { it }
+    LaunchedEffect(workout.id) {
+        rest = repository.getActiveRest(workout.id)?.takeIf { it.endsAtMs > nowMs() }
+        completedBlocks = repository.getActiveProgress(workout.id).filter { it in exercises.indices }.toSet()
+    }
+    // Écritures séquentielles : une coche rapide ne peut pas être écrasée par une sauvegarde plus ancienne.
+    LaunchedEffect(workout.id) {
+        snapshotFlow { completedBlocks }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .collect { repository.saveActiveProgress(workout.id, it) }
+    }
+
+    val done = completedBlocks ?: emptySet()
+    val completedCount = done.size
+    val allDone = exercises.isNotEmpty() && completedCount == exercises.size
     val progress = if (exercises.isNotEmpty()) completedCount.toFloat() / exercises.size else 0f
-    val activeBlockIndex = checkedExercises.indexOfFirst { !it }
+    val activeBlockIndex = exercises.indices.firstOrNull { it !in done } ?: -1
+
+    fun setBlockDone(index: Int, isDone: Boolean) {
+        completedBlocks = if (isDone) done + index else done - index
+    }
+
+    fun updateRest(newRest: RestTimer?) {
+        rest = newRest
+        coroutineScope.launch { repository.saveActiveRest(workout.id, newRest) }
+    }
+
+    fun finishWorkout() {
+        hapticManager.perform(HapticType.WINNER)
+        onCompleteWorkout()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
 
     Scaffold(
         modifier = Modifier
@@ -60,17 +98,14 @@ fun ActiveWorkoutScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Button(
-                        onClick = {
-                            hapticManager.perform(HapticType.WINNER)
-                            onCompleteWorkout()
-                        },
+                        onClick = { if (allDone) finishWorkout() else showFinishDialog = true },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = ShapeButton,
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary)
+                        colors = ButtonDefaults.buttonColors(containerColor = if (allDone) AccentSuccess else AccentPrimary)
                     ) {
                         Text(
                             text = "TERMINER LA SÉANCE (${completedCount}/${exercises.size})",
-                            color = TextHigh,
+                            color = if (allDone) AppBackground else TextHigh,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 1.sp
@@ -172,13 +207,13 @@ fun ActiveWorkoutScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Liste des blocs
-            LazyColumn(
+            // Liste des blocs (affichée une fois la progression restaurée)
+            if (completedBlocks != null) LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 itemsIndexed(exercises) { index, block ->
-                    val isChecked = checkedExercises.getOrElse(index) { false }
+                    val isChecked = index in done
                     val isActive = (index == activeBlockIndex)
 
                     if (isActive) {
@@ -212,7 +247,7 @@ fun ActiveWorkoutScreen(
 
                                     if (block.restSeconds != null && block.restSeconds > 0) {
                                         Text(
-                                            text = "Repos : ${block.restSeconds}s",
+                                            text = "Repos : ${WorkoutTextParser.formatRest(block.restSeconds)}",
                                             color = AccentPrimary,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
@@ -247,7 +282,12 @@ fun ActiveWorkoutScreen(
                                     onClick = {
                                         // Déclenchement de la double impulsion de succès
                                         hapticManager.perform(HapticType.SUCCESS)
-                                        checkedExercises[index] = true
+                                        setBlockDone(index, true)
+                                        val restSeconds = block.restSeconds ?: 0
+                                        val hasNextBlock = exercises.indices.any { it != index && it !in done }
+                                        if (restSeconds > 0 && hasNextBlock) {
+                                            updateRest(RestTimer(nowMs() + restSeconds * 1000L, restSeconds))
+                                        }
                                     },
                                     modifier = Modifier.fillMaxWidth().height(46.dp),
                                     shape = ShapeButton,
@@ -278,13 +318,8 @@ fun ActiveWorkoutScreen(
                                     shape = ShapeCard
                                 )
                                 .clickable {
-                                    if (index < checkedExercises.size) {
-                                        val newState = !isChecked
-                                        checkedExercises[index] = newState
-                                        if (newState) {
-                                            hapticManager.perform(HapticType.CLICK)
-                                        }
-                                    }
+                                    setBlockDone(index, !isChecked)
+                                    if (!isChecked) hapticManager.perform(HapticType.CLICK)
                                 }
                         ) {
                             Row(
@@ -336,6 +371,51 @@ fun ActiveWorkoutScreen(
                 }
             }
         }
+    }
+
+    rest?.let { current ->
+        RestTimerOverlay(
+            rest = current,
+            nextBlock = exercises.getOrNull(activeBlockIndex),
+            onChange = { updateRest(it) },
+            onFinish = { updateRest(null) }
+        )
+    }
+    }
+
+    if (showFinishDialog) {
+        val remaining = exercises.size - completedCount
+        AlertDialog(
+            onDismissRequest = { showFinishDialog = false },
+            containerColor = AppSurface,
+            title = {
+                Text("TERMINER MAINTENANT ?", color = TextHigh, fontWeight = FontWeight.Black, fontSize = 16.sp, letterSpacing = 1.sp)
+            },
+            text = {
+                Text(
+                    "Il reste $remaining bloc(s) non validé(s). La séance sera quand même comptée dans ton cycle.",
+                    color = TextMedium,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showFinishDialog = false
+                        finishWorkout()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
+                    shape = ShapeButton
+                ) {
+                    Text("TERMINER", color = TextHigh, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFinishDialog = false }) {
+                    Text("CONTINUER", color = TextMedium)
+                }
+            }
+        )
     }
 
     if (showAbandonDialog) {

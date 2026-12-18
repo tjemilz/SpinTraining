@@ -24,6 +24,7 @@ import com.spintraining.data.WorkoutEntity
 import com.spintraining.data.WorkoutRepository
 import com.spintraining.model.ExerciseHelper
 import com.spintraining.model.SportType
+import com.spintraining.model.WorkoutTextParser
 import kotlinx.coroutines.launch
 
 @Composable
@@ -323,7 +324,7 @@ fun WorkoutRowCard(
                             )
                             if (block.restSeconds != null && block.restSeconds > 0) {
                                 Text(
-                                    text = "${block.restSeconds}s repos",
+                                    text = "${WorkoutTextParser.formatRest(block.restSeconds)} repos",
                                     color = AccentPrimary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
