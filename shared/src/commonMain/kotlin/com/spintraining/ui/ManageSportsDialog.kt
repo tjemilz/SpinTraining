@@ -13,7 +13,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spintraining.data.WorkoutRepository
+import com.spintraining.model.BackupCodec
+import com.spintraining.model.BackupFile
+import com.spintraining.model.InvalidBackupException
 import com.spintraining.model.SportType
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.launch
 
 @Composable
@@ -22,6 +29,7 @@ fun ManageSportsDialog(
     currentSports: Set<SportType>,
     currentCycleDays: Int,
     onResetCycle: () -> Unit,
+    onBackupImported: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (selectedSports: Set<SportType>, cycleDays: Int) -> Unit
 ) {
@@ -29,6 +37,34 @@ fun ManageSportsDialog(
     var selectedSports by remember { mutableStateOf(currentSports) }
     var cycleDays by remember { mutableStateOf(currentCycleDays) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
+
+    // Sauvegarde : message de résultat (texte, erreur ?) et fichier validé en attente de confirmation
+    var backupStatus by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var pendingImport by remember { mutableStateOf<BackupFile?>(null) }
+    val settingsScroll = rememberScrollState()
+    // Le message s'affiche sous les boutons, souvent hors écran : on le ramène dans la vue.
+    LaunchedEffect(backupStatus) {
+        if (backupStatus != null) settingsScroll.animateScrollTo(settingsScroll.maxValue)
+    }
+    val backupPicker = rememberBackupFilePicker(
+        exportContent = { repository.exportBackup() },
+        onExportResult = { ok ->
+            backupStatus = if (ok) "Sauvegarde exportée ✓" to false else "L'export a échoué." to true
+        },
+        onImportResult = { result ->
+            result.fold(
+                onSuccess = { text ->
+                    try {
+                        pendingImport = BackupCodec.decode(text)
+                        backupStatus = null
+                    } catch (e: InvalidBackupException) {
+                        backupStatus = (e.message ?: "Fichier invalide.") to true
+                    }
+                },
+                onFailure = { e -> backupStatus = (e.message ?: "Impossible de lire ce fichier.") to true }
+            )
+        }
+    )
 
     // Gestion des catégories de séances
     var sportForWorkoutCats by remember { mutableStateOf<SportType?>(null) }
@@ -54,7 +90,7 @@ fun ManageSportsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(settingsScroll),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
@@ -202,6 +238,43 @@ fun ManageSportsDialog(
                         color = AccentDanger
                     )
                 }
+
+                HorizontalDivider(color = AppBorder, thickness = 1.dp)
+
+                Text(
+                    text = "SAUVEGARDE",
+                    color = AccentPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.sp
+                )
+                Text(
+                    text = "Tes séances, ton historique et tes réglages dans un fichier, à garder en lieu sûr ou à transférer sur un autre téléphone.",
+                    color = TextMedium,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            backupStatus = null
+                            backupPicker.export("spintraining-${todayIso()}.json")
+                        },
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = ShapeButton
+                    ) { Text("EXPORTER", color = TextHigh, fontSize = 11.sp, fontWeight = FontWeight.Black) }
+                    OutlinedButton(
+                        onClick = {
+                            backupStatus = null
+                            backupPicker.import()
+                        },
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = ShapeButton
+                    ) { Text("IMPORTER", color = TextHigh, fontSize = 11.sp, fontWeight = FontWeight.Black) }
+                }
+                backupStatus?.let { (message, isError) ->
+                    Text(message, color = if (isError) AccentDanger else AccentSuccess, fontSize = 12.sp)
+                }
             }
         },
         confirmButton = {
@@ -219,6 +292,43 @@ fun ManageSportsDialog(
             }
         }
     )
+
+    pendingImport?.let { backup ->
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            containerColor = AppSurface,
+            title = { Text("REMPLACER TES DONNÉES ?", color = TextHigh, fontSize = 15.sp, fontWeight = FontWeight.Black) },
+            text = {
+                Text(
+                    "Sauvegarde du ${formatDate(backup.exportedAt)} : ${backup.workouts.size} séance(s) et " +
+                        "${backup.history.size} entrée(s) d'historique.\n\n" +
+                        "Tes séances, ton historique et tes réglages actuels seront remplacés. Exporte-les d'abord si tu veux les garder.",
+                    color = TextMedium,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingImport = null
+                        coroutineScope.launch {
+                            try {
+                                repository.importBackup(backup)
+                                onBackupImported()
+                            } catch (e: Exception) {
+                                backupStatus = "L'import a échoué, tes données n'ont pas été modifiées." to true
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentDanger),
+                    shape = ShapeButton
+                ) { Text("REMPLACER", color = TextHigh, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingImport = null }) { Text("ANNULER", color = TextMedium) }
+            }
+        )
+    }
 
     // Modal Catégories de Séances
     sportForWorkoutCats?.let { sport ->
@@ -283,4 +393,11 @@ fun ManageSportsDialog(
             }
         )
     }
+}
+private fun todayIso(): String =
+    Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+
+private fun formatDate(epochMs: Long): String {
+    val d = Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(TimeZone.currentSystemDefault()).date
+    return "${d.dayOfMonth.toString().padStart(2, '0')}/${d.monthNumber.toString().padStart(2, '0')}/${d.year}"
 }

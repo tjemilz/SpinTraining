@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.spintraining.model.SportType
 import kotlinx.coroutines.flow.Flow
 
@@ -68,6 +69,46 @@ interface WorkoutDao {
 
     @Query("DELETE FROM workout_history")
     suspend fun clearWorkoutHistory()
+
+    // --- Sauvegarde ---
+    @Query("SELECT * FROM workouts")
+    suspend fun getAllWorkouts(): List<WorkoutEntity>
+
+    @Query("SELECT * FROM workout_history ORDER BY completedAt ASC")
+    suspend fun getAllHistory(): List<WorkoutHistoryEntity>
+
+    @Query("SELECT * FROM app_settings")
+    suspend fun getAllSettings(): List<AppSettingEntity>
+
+    @Query("DELETE FROM workouts")
+    suspend fun deleteAllWorkouts()
+
+    @Query("DELETE FROM app_settings")
+    suspend fun deleteAllSettings()
+
+    @Insert
+    suspend fun insertWorkouts(workouts: List<WorkoutEntity>)
+
+    @Insert
+    suspend fun insertHistory(history: List<WorkoutHistoryEntity>)
+
+    @Insert
+    suspend fun insertSettings(settings: List<AppSettingEntity>)
+
+    /** All-or-nothing: a failure while inserting rolls back the deletions. */
+    @Transaction
+    suspend fun replaceAllData(
+        workouts: List<WorkoutEntity>,
+        history: List<WorkoutHistoryEntity>,
+        settings: List<AppSettingEntity>
+    ) {
+        deleteAllWorkouts()
+        clearWorkoutHistory()
+        deleteAllSettings()
+        insertWorkouts(workouts)
+        insertHistory(history)
+        insertSettings(settings)
+    }
 
     // --- Paramètres persistants ---
     @Query("SELECT value FROM app_settings WHERE `key` = :key")

@@ -28,6 +28,8 @@ fun App(repository: WorkoutRepository) {
     var userSports by remember { mutableStateOf(setOf(SportType.MUSCULATION)) }
     var configuredCycleDays by remember { mutableStateOf(7) }
     var activeWorkout by remember { mutableStateOf<WorkoutEntity?>(null) }
+    // Incrémenté après un import de sauvegarde pour recréer l'accueil avec les nouvelles données.
+    var dataVersion by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
         repository.seedSampleDataIfEmpty()
@@ -73,7 +75,7 @@ fun App(repository: WorkoutRepository) {
                     }
                 )
             }
-            AppScreen.HOME -> {
+            AppScreen.HOME -> key(dataVersion) {
                 HomeScreen(
                     repository = repository,
                     enabledSports = userSports,
@@ -91,6 +93,13 @@ fun App(repository: WorkoutRepository) {
                     },
                     onNavigateToWorkouts = {
                         currentScreen = AppScreen.WORKOUT_LIST
+                    },
+                    onDataImported = {
+                        coroutineScope.launch {
+                            userSports = repository.getSavedSports()
+                            configuredCycleDays = repository.getSavedCycleDays()
+                            dataVersion++
+                        }
                     }
                 )
             }
