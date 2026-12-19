@@ -15,7 +15,9 @@ fun createWorkoutRepository(context: Context): WorkoutRepository {
         context = appContext,
         name = dbFile.absolutePath
     )
-        .fallbackToDestructiveMigration(true)
+        .addMigrations(*ALL_MIGRATIONS)
+        // Only a downgrade (older APK over newer data) may drop tables; upgrades must migrate.
+        .fallbackToDestructiveMigrationOnDowngrade(true)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()

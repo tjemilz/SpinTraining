@@ -1,5 +1,9 @@
 package com.spintraining.data
 
+import com.spintraining.model.BackupCodec
+import com.spintraining.model.BackupFile
+import com.spintraining.model.BackupHistory
+import com.spintraining.model.BackupWorkout
 import com.spintraining.model.ExerciseBlock
 import com.spintraining.model.ExerciseHelper
 import com.spintraining.model.SportType
@@ -14,6 +18,7 @@ class WorkoutRepository(private val dao: WorkoutDao) {
         const val KEY_ACTIVE_WORKOUT = "active_workout_id"
         const val KEY_ACTIVE_PROGRESS = "active_workout_progress"
         const val KEY_ACTIVE_REST = "active_workout_rest"
+        const val SEED_FLAG = "initial_seed_v4_done"
     }
 
     fun getWorkoutsBySport(sport: SportType): Flow<List<WorkoutEntity>> {
@@ -57,7 +62,16 @@ class WorkoutRepository(private val dao: WorkoutDao) {
 
     suspend fun completeWorkout(workoutId: Long) {
         val nowMs = Clock.System.now().toEpochMilliseconds()
-        dao.recordCompletion(WorkoutHistoryEntity(workoutId = workoutId, completedAt = nowMs))
+        val workout = dao.getWorkoutById(workoutId)
+        dao.recordCompletion(
+            WorkoutHistoryEntity(
+                workoutId = workoutId,
+                completedAt = nowMs,
+                workoutName = workout?.name ?: "",
+                sportType = workout?.sportType,
+                category = workout?.category ?: ""
+            )
+        )
         clearActiveWorkout()
     }
 
@@ -115,6 +129,37 @@ class WorkoutRepository(private val dao: WorkoutDao) {
         val rawId = dao.getSetting(KEY_ACTIVE_WORKOUT) ?: return null
         val id = rawId.toLongOrNull() ?: return null
         return dao.getWorkoutById(id)
+    }
+
+    // --- Sauvegarde ---
+    suspend fun exportBackup(): String {
+        val backup = BackupFile(
+            exportedAt = Clock.System.now().toEpochMilliseconds(),
+            workouts = dao.getAllWorkouts().map {
+                BackupWorkout(it.id, it.name, it.sportType.name, it.category, it.durationMinutes, ExerciseHelper.decode(it.detailsJson))
+            },
+            history = dao.getAllHistory().map {
+                BackupHistory(it.id, it.workoutId, it.completedAt, it.workoutName, it.sportType?.name, it.category, it.durationSeconds, it.rpe, it.note)
+            },
+            settings = dao.getAllSettings().filter { BackupCodec.isExportedSetting(it.key) }.associate { it.key to it.value }
+        )
+        return BackupCodec.encode(backup)
+    }
+
+    /** Replaces every workout, history entry and preference. [backup] must come from [BackupCodec.decode]. */
+    suspend fun importBackup(backup: BackupFile) {
+        val workouts = backup.workouts.map {
+            WorkoutEntity(it.id, it.name, SportType.valueOf(it.sportType), it.category.ifBlank { "Général" }, it.durationMinutes, ExerciseHelper.encode(it.exercises))
+        }
+        val history = backup.history.map {
+            WorkoutHistoryEntity(it.id, it.workoutId, it.completedAt, it.workoutName, it.sportType?.let(SportType::valueOf), it.category, it.durationSeconds, it.rpe, it.note)
+        }
+        // Onboarding and seed flags are re-set so the app neither re-asks setup nor re-seeds samples.
+        val settings = backup.settings.map { (k, v) -> AppSettingEntity(k, v) } + listOf(
+            AppSettingEntity("onboarding_completed", "true"),
+            AppSettingEntity(SEED_FLAG, "true")
+        )
+        dao.replaceAllData(workouts, history, settings)
     }
 
     // --- Préférences ---
@@ -190,9 +235,9 @@ class WorkoutRepository(private val dao: WorkoutDao) {
 
     // --- Données initiales d'exemple ---
     suspend fun seedSampleDataIfEmpty() {
-        if (dao.getSetting("initial_seed_v4_done") == "true") return
+        if (dao.getSetting(SEED_FLAG) == "true") return
         if (dao.getWorkoutCount() > 0) {
-            dao.saveSetting(AppSettingEntity("initial_seed_v4_done", "true"))
+            dao.saveSetting(AppSettingEntity(SEED_FLAG, "true"))
             return
         }
 
@@ -262,6 +307,6 @@ class WorkoutRepository(private val dao: WorkoutDao) {
             dao.insertWorkout(item)
         }
 
-        dao.saveSetting(AppSettingEntity("initial_seed_v4_done", "true"))
+        dao.saveSetting(AppSettingEntity(SEED_FLAG, "true"))
     }
 }

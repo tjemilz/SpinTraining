@@ -37,7 +37,8 @@ fun HomeScreen(
     cycleDays: Int,
     onStartWorkout: (WorkoutEntity) -> Unit,
     onUpdatePreferences: (selectedSports: Set<SportType>, cycleDays: Int) -> Unit,
-    onNavigateToWorkouts: () -> Unit
+    onNavigateToWorkouts: () -> Unit,
+    onDataImported: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
     val sportsList = remember(enabledSports) { enabledSports.toList() }
@@ -333,6 +334,10 @@ fun HomeScreen(
                     val catFilter = if (selectedCategory == "TOUT") null else selectedCategory
                     availableWorkouts = repository.getAvailableWorkouts(currentSport, catFilter, nowMs - cycleMs)
                 }
+            },
+            onBackupImported = {
+                showSettingsDialog = false
+                onDataImported()
             },
             onDismiss = { showSettingsDialog = false },
             onSave = { updatedSports, updatedDays ->
