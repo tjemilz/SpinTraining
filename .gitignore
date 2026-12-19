@@ -17,3 +17,10 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+
+# Release signing: secrets and signed artifacts never go in the repository
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.idsig

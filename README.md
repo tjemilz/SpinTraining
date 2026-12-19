@@ -12,6 +12,46 @@ SpinTraining est une application Android qui tire au sort ta prochaine séance d
 
 Résultat : tu varies tes entraînements sans avoir à planifier, et tu ne refais pas trois fois la même séance dans la semaine.
 
+## Installation
+
+L'application nécessite **Android 7.0** ou plus récent. Elle n'est pas sur le Play Store : on l'installe à partir d'un fichier APK.
+
+### Option 1 : depuis un APK
+
+1. Sur le téléphone, télécharge le fichier `.apk` de la dernière version depuis la page [Releases](https://github.com/tjemilz/SpinTraining/releases) du dépôt.
+2. Ouvre le fichier téléchargé. La première fois, Android bloque l'installation depuis une source inconnue : touche **Paramètres** et autorise l'application qui ouvre le fichier (navigateur ou gestionnaire de fichiers).
+3. Touche **Installer**. Si Play Protect signale une application inconnue, choisis **Installer quand même**.
+
+**Mise à jour** : installe le nouvel APK par-dessus l'ancien. Tes données sont conservées, à condition que les deux APK soient signés avec la même clé. Sinon Android refuse l'installation, et il faut désinstaller l'ancienne version, ce qui efface les données. Fais d'abord un export depuis les réglages (section **SAUVEGARDE**), puis réimporte-le.
+
+### Option 2 : depuis les sources
+
+Prérequis : `git`, JDK 17+ et le SDK Android. Le plus simple est d'installer [Android Studio](https://developer.android.com/studio), qui fournit les deux.
+
+```sh
+git clone https://github.com/tjemilz/SpinTraining.git
+cd SpinTraining
+```
+
+Ensuite, au choix :
+
+- **Installer directement sur le téléphone** :
+  1. Active les options pour les développeurs : *Paramètres > À propos du téléphone*, touche 7 fois **Numéro de build**.
+  2. Active **Débogage USB** dans *Paramètres > Système > Options pour les développeurs*.
+  3. Branche le téléphone en USB et accepte l'autorisation de débogage qui s'affiche.
+  4. Lance :
+
+     ```sh
+     ./gradlew :androidApp:installDebug
+     ```
+
+- **Produire un APK** puis l'installer comme dans l'option 1 :
+
+  ```sh
+  ./gradlew :androidApp:assembleDebug
+  # APK généré : androidApp/build/outputs/apk/debug/androidApp-debug.apk
+  ```
+
 ## Tutoriel
 
 ### 1. Configuration initiale
@@ -106,5 +146,26 @@ Prérequis : JDK 17+ et le SDK Android (chemin dans `local.properties`).
 ./gradlew :androidApp:installDebug      # installer sur un appareil ou un émulateur
 ./gradlew :shared:testDebugUnitTest     # lancer les tests unitaires
 ```
+
+### APK release signé
+
+Pour un usage quotidien, préfère un APK release : contrairement à l'APK debug, il n'est pas `debuggable`, donc ses données ne sont pas lisibles via `adb`.
+
+1. Crée une clé de signature, une seule fois. Garde-la hors du dépôt et sauvegarde-la : sans elle, impossible de mettre à jour l'appli sans la désinstaller.
+
+   ```sh
+   mkdir -p ~/.keystores && chmod 700 ~/.keystores
+   keytool -genkeypair -v -keystore ~/.keystores/spintraining.jks -alias spintraining -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Copie `keystore.properties.example` en `keystore.properties` (ignoré par git), remplis-le, puis `chmod 600 keystore.properties`. Tu peux aussi passer par les variables d'environnement `SPINTRAINING_*` indiquées dans ce fichier.
+3. Construis l'APK :
+
+   ```sh
+   ./gradlew :androidApp:assembleRelease
+   # APK signé : androidApp/build/outputs/apk/release/androidApp-release.apk
+   ```
+
+Sans clé configurée, le build produit un APK non signé, qu'Android refuse d'installer.
 
 Les données sont stockées localement (base Room/SQLite), sans compte ni connexion.
