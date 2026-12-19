@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -6,6 +7,16 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
+
+// Release signing secrets come from keystore.properties (git-ignored) or environment variables, never from
+// the repository. Without them the release APK is left unsigned instead of failing the build.
+val signingProps = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+fun signingValue(key: String, env: String): String? =
+    signingProps.getProperty(key)?.takeIf { it.isNotBlank() } ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+val releaseStorePath = signingValue("storeFile", "SPINTRAINING_STORE_FILE")
+    ?.replaceFirst(Regex("^~"), System.getProperty("user.home"))
 
 android {
     namespace = "com.spintraining"
@@ -33,9 +44,21 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseStorePath != null) {
+            create("release") {
+                storeFile = file(releaseStorePath)
+                storePassword = signingValue("storePassword", "SPINTRAINING_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "SPINTRAINING_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "SPINTRAINING_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
