@@ -1,5 +1,7 @@
 package com.spintraining.ui
 
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -59,12 +61,13 @@ fun ManageCategoriesDialog(
                             fontWeight = FontWeight.Bold
                         )
 
-                        IconButton(
-                            onClick = { if (categoryList.size > 1) categoryList.removeAt(index) },
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Text("✕", color = AccentDanger, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        }
+                        ActionIcon(
+                            Icons.Default.Delete,
+                            "Supprimer",
+                            onClick = { categoryList.removeAt(index) },
+                            enabled = categoryList.size > 1,
+                            tint = AccentDanger
+                        )
                     }
                 }
 

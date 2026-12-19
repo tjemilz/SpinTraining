@@ -5,6 +5,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,11 +21,34 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spintraining.data.WorkoutEntity
 import kotlin.random.Random
+
+private val WHEEL_RADIUS = 120.dp
+private const val HUB_RATIO = 0.34f
+private const val LABEL_START = 0.40f
+private const val LABEL_END = 0.82f
+private const val MAX_LABELED_SEGMENTS = 12
+
+private val CATEGORY_PALETTE = listOf(
+    Color(0xFFB8461C),
+    Color(0xFF2F6F8F),
+    Color(0xFF6B4FA0),
+    Color(0xFF2F7D5B),
+    Color(0xFF9C3D5E),
+    Color(0xFF8A6D1F),
+    Color(0xFF3C5A9A),
+    Color(0xFF5E6B2B)
+)
 
 @Composable
 fun SpinWheel(
@@ -36,12 +60,28 @@ fun SpinWheel(
     val hapticManager = rememberAppHapticManager()
     val rotation = remember { Animatable(0f) }
 
-    val segmentShades = listOf(
-        Color(0xFF1E222D),
-        Color(0xFF282F3E),
-        Color(0xFF171A23),
-        Color(0xFF2E3648)
-    )
+    // Une teinte par catégorie (ordre alphabétique stable) pour repérer d'un coup d'œil le type de séance
+    val categoryColors = remember(items) {
+        val categories = items.map { it.category }.distinct().sorted()
+        items.map { CATEGORY_PALETTE[categories.indexOf(it.category) % CATEGORY_PALETTE.size] }
+    }
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labels = remember(items, density) {
+        if (items.size > MAX_LABELED_SEGMENTS) emptyList()
+        else {
+            val maxWidthPx = with(density) { (WHEEL_RADIUS * (LABEL_END - LABEL_START)).roundToPx() }
+            items.map {
+                textMeasurer.measure(
+                    text = it.name,
+                    style = TextStyle(color = TextHigh, fontSize = if (items.size > 8) 9.sp else 10.sp, fontWeight = FontWeight.Bold),
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    constraints = Constraints(maxWidth = maxWidthPx)
+                )
+            }
+        }
+    }
 
     // Déclenchement d'un cran haptique synchronisé à chaque passage de secteur pendant la rotation
     LaunchedEffect(isSpinning, items.size) {
@@ -105,7 +145,7 @@ fun SpinWheel(
         modifier = modifier.size(260.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(240.dp)) {
+        Canvas(modifier = Modifier.size(WHEEL_RADIUS * 2)) {
             val canvasSize = size.minDimension
             val radius = canvasSize / 2
             val center = Offset(size.width / 2, size.height / 2)
@@ -131,7 +171,7 @@ fun SpinWheel(
                     items.indices.forEach { index ->
                         val startAngle = index * sliceAngle
                         drawArc(
-                            color = segmentShades[index % segmentShades.size],
+                            color = categoryColors[index],
                             startAngle = startAngle,
                             sweepAngle = sliceAngle,
                             useCenter = true,
@@ -150,18 +190,33 @@ fun SpinWheel(
                             style = Stroke(width = 2.dp.toPx())
                         )
                     }
+
+                    // Noms centrés dans chaque secteur, retournés sur la moitié gauche pour rester lisibles
+                    labels.forEachIndexed { index, label ->
+                        val midAngle = index * sliceAngle + sliceAngle / 2f
+                        val screenAngle = ((rotation.value + midAngle) % 360f + 360f) % 360f
+                        val labelCenter = Offset(center.x + radius * (LABEL_START + LABEL_END) / 2f, center.y)
+                        rotate(midAngle, pivot = center) {
+                            rotate(if (screenAngle in 90f..270f) 180f else 0f, pivot = labelCenter) {
+                                drawText(
+                                    textLayoutResult = label,
+                                    topLeft = Offset(labelCenter.x - label.size.width / 2f, labelCenter.y - label.size.height / 2f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
             // 3. Moyeu central
             drawCircle(
                 color = AppBackground,
-                radius = radius * 0.55f,
+                radius = radius * HUB_RATIO,
                 center = center
             )
             drawCircle(
                 color = if (isSpinning) AccentPrimary else AppBorderBright,
-                radius = radius * 0.55f,
+                radius = radius * HUB_RATIO,
                 center = center,
                 style = Stroke(width = if (isSpinning) 2.dp.toPx() else 1.dp.toPx())
             )
@@ -192,13 +247,15 @@ fun SpinWheel(
         }
 
         // Texte au centre
-        Text(
-            text = if (isSpinning) "CALIBRAGE" else "DISPO : ${items.size}",
-            color = if (isSpinning) AccentPrimary else TextMedium,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 1.5.sp
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = if (isSpinning) "···" else "${items.size}",
+                color = if (isSpinning) AccentPrimary else TextHigh,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black
+            )
+            Text("DISPO", color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        }
 
         // Pointeur laser supérieur à 12h
         Canvas(modifier = Modifier.size(260.dp)) {

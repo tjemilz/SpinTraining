@@ -1,6 +1,13 @@
 package com.spintraining.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -51,3 +58,37 @@ fun appTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = AppSurfaceElevated,
     unfocusedContainerColor = AppSurface
 )
+/** Round bordered icon button for top bars (back, close, settings...). */
+@Composable
+fun AppIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    tint: Color = TextHigh
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(40.dp)
+            .background(AppSurface, ShapePill)
+            .border(1.dp, AppBorder, ShapePill)
+    ) {
+        Icon(icon, contentDescription, tint = if (enabled) tint else TextMuted.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Borderless icon action inside a row or card, with a 40dp touch target. */
+@Composable
+fun ActionIcon(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    tint: Color = TextMedium
+) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        Icon(icon, contentDescription, tint = if (enabled) tint else TextMuted.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
+    }
+}

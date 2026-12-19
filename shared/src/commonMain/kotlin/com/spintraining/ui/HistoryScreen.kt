@@ -1,5 +1,10 @@
 package com.spintraining.ui
 
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,7 +78,7 @@ fun HistoryScreen(repository: WorkoutRepository, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            RoundTextButton("←", onClick = onBack)
+            AppIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onClick = onBack)
             Spacer(Modifier.width(12.dp))
             Text("HISTORIQUE", color = TextHigh, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
         }
@@ -248,7 +253,7 @@ private fun MonthCalendar(
             .padding(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            RoundTextButton("‹", onClick = onPrevious)
+            AppIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent", onClick = onPrevious)
             Text(
                 "${monthName(month.monthNumber).replaceFirstChar { it.uppercase() }} ${month.year}",
                 color = TextHigh,
@@ -257,7 +262,7 @@ private fun MonthCalendar(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f)
             )
-            RoundTextButton("›", enabled = !isCurrentOrFuture, onClick = onNext)
+            AppIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant", enabled = !isCurrentOrFuture, onClick = onNext)
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth()) {
@@ -345,9 +350,7 @@ private fun HistoryRow(entry: WorkoutHistoryEntity, tz: TimeZone, onClick: () ->
                 Text(entry.note, color = TextMuted, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
             }
         }
-        IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
-            Text("✕", color = AccentDanger, fontSize = 14.sp, fontWeight = FontWeight.Black)
-        }
+        ActionIcon(Icons.Default.Delete, "Retirer de l'historique", onClick = onDelete, tint = AccentDanger)
     }
 }
 
@@ -386,19 +389,4 @@ private fun FeedbackDialog(entry: WorkoutHistoryEntity, onDismiss: () -> Unit, o
             TextButton(onClick = onDismiss) { Text("ANNULER", color = TextMedium) }
         }
     )
-}
-
-@Composable
-internal fun RoundTextButton(symbol: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(AppSurface)
-            .border(1.dp, AppBorder, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(symbol, color = if (enabled) TextHigh else TextMuted.copy(alpha = 0.4f), fontSize = 18.sp, fontWeight = FontWeight.Black)
-    }
 }

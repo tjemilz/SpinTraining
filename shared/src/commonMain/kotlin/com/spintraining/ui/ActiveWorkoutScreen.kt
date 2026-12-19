@@ -1,5 +1,9 @@
 package com.spintraining.ui
 
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -163,15 +167,7 @@ fun ActiveWorkoutScreen(
                     )
                 }
 
-                IconButton(
-                    onClick = { showAbandonDialog = true },
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(AppSurface, ShapePill)
-                        .border(1.dp, AppBorder, ShapePill)
-                ) {
-                    Text("✕", color = TextMedium, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
+                AppIconButton(Icons.Default.Close, "Abandonner la séance", onClick = { showAbandonDialog = true }, tint = TextMedium)
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -340,7 +336,7 @@ fun ActiveWorkoutScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (isChecked) {
-                                            Text("✓", color = AppBackground, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                                            Icon(Icons.Default.Check, contentDescription = null, tint = AppBackground, modifier = Modifier.size(14.dp))
                                         }
                                     }
 

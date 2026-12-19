@@ -1,12 +1,16 @@
 package com.spintraining.ui
 
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -173,17 +177,7 @@ fun WorkoutEditorScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(AppSurface)
-                    .border(1.dp, AppBorder, CircleShape)
-                    .clickable { requestClose() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("✕", color = TextHigh, fontSize = 16.sp, fontWeight = FontWeight.Black)
-            }
+            AppIconButton(Icons.Default.Close, "Fermer", onClick = { requestClose() })
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -548,24 +542,24 @@ private fun BlocksEntry(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f)) { BlockSummary(index, block) }
-                SmallIconButton("↑", enabled = index > 0) {
+                ActionIcon(Icons.Default.KeyboardArrowUp, "Monter", enabled = index > 0, tint = TextHigh, onClick = {
                     exerciseList.add(index - 1, exerciseList.removeAt(index))
                     if (form.editingIndex == index) form.editingIndex = index - 1
                     else if (form.editingIndex == index - 1) form.editingIndex = index
-                }
-                SmallIconButton("↓", enabled = index < exerciseList.size - 1) {
+                })
+                ActionIcon(Icons.Default.KeyboardArrowDown, "Descendre", enabled = index < exerciseList.size - 1, tint = TextHigh, onClick = {
                     exerciseList.add(index + 1, exerciseList.removeAt(index))
                     if (form.editingIndex == index) form.editingIndex = index + 1
                     else if (form.editingIndex == index + 1) form.editingIndex = index
-                }
-                SmallIconButton("✕", color = AccentDanger) {
+                })
+                ActionIcon(Icons.Default.Delete, "Supprimer le bloc", tint = AccentDanger, onClick = {
                     exerciseList.removeAt(index)
                     val edited = form.editingIndex
                     when {
                         edited == index -> form.reset()
                         edited != null && edited > index -> form.editingIndex = edited - 1
                     }
-                }
+                })
             }
         }
 
@@ -813,12 +807,5 @@ private fun BlockSummary(index: Int, block: ExerciseBlock) {
         if (block.details.isNotBlank()) {
             Text(block.details, color = TextMedium, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 3)
         }
-    }
-}
-
-@Composable
-private fun SmallIconButton(symbol: String, enabled: Boolean = true, color: androidx.compose.ui.graphics.Color = TextHigh, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
-        Text(symbol, color = if (enabled) color else TextMuted.copy(alpha = 0.4f), fontSize = 15.sp, fontWeight = FontWeight.Black)
     }
 }
