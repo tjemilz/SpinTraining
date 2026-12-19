@@ -5,6 +5,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.spintraining.model.SportType
 
 // Palette Dark Carbon & Tactical
 val AppBackground       = Color(0xFF0A0B0E) // Fond principal ultra-sombre
@@ -23,6 +24,15 @@ val AccentDanger        = Color(0xFFEF4444) // Rouge suppression
 val TextHigh            = Color(0xFFF9FAFB) // Titres et valeurs clés
 val TextMedium          = Color(0xFF9CA3AF) // Sous-titres et consignes
 val TextMuted           = Color(0xFF525866) // Métriques secondaires et unités
+
+// Couleur d'identification par discipline (historique, calendrier)
+fun sportColor(sport: SportType?): Color = when (sport) {
+    SportType.MUSCULATION -> AccentPrimary
+    SportType.NATATION -> Color(0xFF38BDF8)
+    SportType.COURSE -> Color(0xFF4ADE80)
+    SportType.AUTRE -> Color(0xFFC084FC)
+    null -> TextMuted
+}
 
 // Formes standardisées
 val ShapeCard           = RoundedCornerShape(12.dp)

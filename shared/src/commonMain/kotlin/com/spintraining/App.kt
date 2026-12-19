@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.spintraining.data.WorkoutEntity
 import com.spintraining.data.WorkoutRepository
+import com.spintraining.model.ExerciseHelper
 import com.spintraining.model.SportType
 import com.spintraining.ui.*
 import kotlinx.coroutines.launch
@@ -17,8 +18,17 @@ enum class AppScreen {
     ONBOARDING,
     HOME,
     WORKOUT_LIST,
-    ACTIVE_WORKOUT
+    ACTIVE_WORKOUT,
+    WORKOUT_SUMMARY,
+    HISTORY
 }
+
+private data class SummaryState(
+    val historyId: Long,
+    val workout: WorkoutEntity,
+    val completedBlocks: Int,
+    val totalBlocks: Int
+)
 
 @Composable
 fun App(repository: WorkoutRepository) {
@@ -28,6 +38,7 @@ fun App(repository: WorkoutRepository) {
     var userSports by remember { mutableStateOf(setOf(SportType.MUSCULATION)) }
     var configuredCycleDays by remember { mutableStateOf(7) }
     var activeWorkout by remember { mutableStateOf<WorkoutEntity?>(null) }
+    var summary by remember { mutableStateOf<SummaryState?>(null) }
     // Incrémenté après un import de sauvegarde pour recréer l'accueil avec les nouvelles données.
     var dataVersion by remember { mutableStateOf(0) }
 
@@ -94,6 +105,9 @@ fun App(repository: WorkoutRepository) {
                     onNavigateToWorkouts = {
                         currentScreen = AppScreen.WORKOUT_LIST
                     },
+                    onNavigateToHistory = {
+                        currentScreen = AppScreen.HISTORY
+                    },
                     onDataImported = {
                         coroutineScope.launch {
                             userSports = repository.getSavedSports()
@@ -117,11 +131,17 @@ fun App(repository: WorkoutRepository) {
                     ActiveWorkoutScreen(
                         repository = repository,
                         workout = workout,
-                        onCompleteWorkout = {
+                        onCompleteWorkout = { completedBlocks ->
                             coroutineScope.launch {
-                                repository.completeWorkout(workout.id)
+                                val historyId = repository.completeWorkout(workout.id)
+                                summary = SummaryState(
+                                    historyId = historyId,
+                                    workout = workout,
+                                    completedBlocks = completedBlocks,
+                                    totalBlocks = ExerciseHelper.decode(workout.detailsJson).size
+                                )
                                 activeWorkout = null
-                                currentScreen = AppScreen.HOME
+                                currentScreen = AppScreen.WORKOUT_SUMMARY
                             }
                         },
                         onCancelWorkout = {
@@ -133,6 +153,27 @@ fun App(repository: WorkoutRepository) {
                         }
                     )
                 }
+            }
+            AppScreen.WORKOUT_SUMMARY -> {
+                summary?.let { s ->
+                    WorkoutSummaryScreen(
+                        repository = repository,
+                        historyId = s.historyId,
+                        workout = s.workout,
+                        completedBlocks = s.completedBlocks,
+                        totalBlocks = s.totalBlocks,
+                        onDone = {
+                            summary = null
+                            currentScreen = AppScreen.HOME
+                        }
+                    )
+                }
+            }
+            AppScreen.HISTORY -> {
+                HistoryScreen(
+                    repository = repository,
+                    onBack = { currentScreen = AppScreen.HOME }
+                )
             }
         }
     }

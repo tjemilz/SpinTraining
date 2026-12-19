@@ -18,6 +18,8 @@ class WorkoutRepository(private val dao: WorkoutDao) {
         const val KEY_ACTIVE_WORKOUT = "active_workout_id"
         const val KEY_ACTIVE_PROGRESS = "active_workout_progress"
         const val KEY_ACTIVE_REST = "active_workout_rest"
+        const val KEY_ACTIVE_STARTED = "active_workout_started"
+        const val MAX_NOTE_LENGTH = 1_000
         const val SEED_FLAG = "initial_seed_v4_done"
     }
 
@@ -60,20 +62,35 @@ class WorkoutRepository(private val dao: WorkoutDao) {
         dao.deleteWorkout(workout)
     }
 
-    suspend fun completeWorkout(workoutId: Long) {
+    /** Records the session and returns its history id. */
+    suspend fun completeWorkout(workoutId: Long): Long {
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val workout = dao.getWorkoutById(workoutId)
-        dao.recordCompletion(
+        val startedAt = readScoped(KEY_ACTIVE_STARTED, workoutId)?.toLongOrNull()
+        val historyId = dao.recordCompletion(
             WorkoutHistoryEntity(
                 workoutId = workoutId,
                 completedAt = nowMs,
                 workoutName = workout?.name ?: "",
                 sportType = workout?.sportType,
-                category = workout?.category ?: ""
+                category = workout?.category ?: "",
+                durationSeconds = startedAt?.let { ((nowMs - it) / 1000).toInt().coerceAtLeast(0) }
             )
         )
         clearActiveWorkout()
+        return historyId
     }
+
+    // --- Historique ---
+    fun observeHistory(): Flow<List<WorkoutHistoryEntity>> = dao.observeHistory()
+
+    suspend fun getHistoryEntry(id: Long): WorkoutHistoryEntity? = dao.getHistoryEntry(id)
+
+    suspend fun updateHistoryFeedback(id: Long, rpe: Int?, note: String) {
+        dao.updateFeedback(id, rpe?.coerceIn(1, 10), note.trim().take(MAX_NOTE_LENGTH))
+    }
+
+    suspend fun deleteHistoryEntry(id: Long) = dao.deleteHistoryEntry(id)
 
     suspend fun resetCycle() {
         dao.clearWorkoutHistory()
@@ -85,6 +102,7 @@ class WorkoutRepository(private val dao: WorkoutDao) {
     suspend fun startActiveWorkout(workoutId: Long) {
         dao.deleteSetting(KEY_ACTIVE_PROGRESS)
         dao.deleteSetting(KEY_ACTIVE_REST)
+        dao.saveSetting(AppSettingEntity(KEY_ACTIVE_STARTED, "$workoutId|${Clock.System.now().toEpochMilliseconds()}"))
         dao.saveSetting(AppSettingEntity(KEY_ACTIVE_WORKOUT, workoutId.toString()))
     }
 
@@ -92,6 +110,7 @@ class WorkoutRepository(private val dao: WorkoutDao) {
         dao.deleteSetting(KEY_ACTIVE_WORKOUT)
         dao.deleteSetting(KEY_ACTIVE_PROGRESS)
         dao.deleteSetting(KEY_ACTIVE_REST)
+        dao.deleteSetting(KEY_ACTIVE_STARTED)
     }
 
     suspend fun getActiveProgress(workoutId: Long): Set<Int> {
