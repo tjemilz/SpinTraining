@@ -47,6 +47,9 @@ object BackupCodec {
     private const val MAX_WORKOUTS = 5_000
     private const val MAX_HISTORY = 100_000
     private const val MAX_TEXT = 2_000
+    // Validation bounds are looser than the app's input limits: values in between are truncated, not rejected,
+    // so backups made before those limits existed still restore.
+    private const val MAX_REST_SECONDS = 24 * 3_600
 
     private val json = Json {
         prettyPrint = true
@@ -74,8 +77,29 @@ object BackupCodec {
             throw InvalidBackupException("Ce fichier n'est pas une sauvegarde SpinTraining valide.")
         }
         validate(backup)
-        return backup
+        return sanitize(backup)
     }
+
+    /** After validation: brings every text to the limits the app itself enforces on input. */
+    private fun sanitize(b: BackupFile): BackupFile = b.copy(
+        workouts = b.workouts.map { w ->
+            w.copy(
+                name = InputSanitizer.clean(w.name, InputSanitizer.MAX_NAME),
+                category = InputSanitizer.cleanLabel(w.category),
+                exercises = w.exercises.map(InputSanitizer::cleanBlock).filter { it.title.isNotBlank() }
+            )
+        },
+        history = b.history.map { h ->
+            h.copy(
+                workoutName = InputSanitizer.clean(h.workoutName, InputSanitizer.MAX_NAME),
+                category = InputSanitizer.cleanLabel(h.category),
+                note = InputSanitizer.clean(h.note, InputSanitizer.MAX_NOTE, allowNewlines = true)
+            )
+        },
+        settings = b.settings.mapValues { (key, value) ->
+            if (key.startsWith("categories_") || key.startsWith("exercise_cats_")) InputSanitizer.joinLabels(value.split('|')) else value
+        }
+    )
 
     private fun validate(b: BackupFile) {
         fun fail(reason: String): Nothing = throw InvalidBackupException("Sauvegarde invalide : $reason.")
@@ -92,6 +116,10 @@ object BackupCodec {
             if (w.sportType !in sportNames) fail("discipline inconnue « ${w.sportType.take(30)} »")
             if (w.durationMinutes !in 0..600) fail("durée de séance incorrecte")
             if (w.category.length > MAX_TEXT || w.exercises.size > WorkoutTextParser.MAX_BLOCKS) fail("séance « ${w.name.take(30)} » trop longue")
+            w.exercises.forEach { e ->
+                if (e.phase.length > MAX_TEXT || e.title.length > MAX_TEXT || e.details.length > MAX_TEXT) fail("bloc trop long dans « ${w.name.take(30)} »")
+                if (e.restSeconds != null && e.restSeconds !in 0..MAX_REST_SECONDS) fail("temps de repos incorrect dans « ${w.name.take(30)} »")
+            }
         }
         b.history.forEach { h ->
             if (h.id <= 0 || h.completedAt < 0) fail("entrée d'historique incorrecte")
@@ -103,6 +131,14 @@ object BackupCodec {
         b.settings.forEach { (key, value) ->
             if (!isExportedSetting(key)) fail("réglage inconnu « ${key.take(30)} »")
             if (value.length > MAX_TEXT) fail("réglage trop long")
+            when {
+                key == "cycle_days" -> if (value.toIntOrNull() !in 1..365) fail("durée de cycle incorrecte")
+                key == "enabled_sports" -> {
+                    val sports = value.split(',')
+                    if (sports.isEmpty() || sports.any { it !in sportNames }) fail("discipline inconnue dans les réglages")
+                }
+                else -> if (value.split('|').size > InputSanitizer.MAX_LABELS_PER_LIST) fail("trop de catégories")
+            }
         }
     }
 }

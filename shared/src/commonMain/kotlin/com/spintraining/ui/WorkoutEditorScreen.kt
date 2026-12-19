@@ -1,5 +1,6 @@
 package com.spintraining.ui
 
+import com.spintraining.model.InputSanitizer
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -210,7 +211,7 @@ fun WorkoutEditorScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = {
-                    name = it
+                    name = it.take(InputSanitizer.MAX_NAME)
                     if (it.isNotBlank()) nameError = false
                 },
                 label = { Text("Nom de la séance") },
@@ -252,7 +253,7 @@ fun WorkoutEditorScreen(
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = customCategory,
-                        onValueChange = { customCategory = it },
+                        onValueChange = { customCategory = InputSanitizer.filterLabelInput(it) },
                         label = { Text("Nouvelle catégorie") },
                         supportingText = { Text("Elle sera ajoutée à ta liste", color = TextMuted) },
                         singleLine = true,
@@ -604,7 +605,7 @@ private fun BlocksEntry(
 
             OutlinedTextField(
                 value = form.title,
-                onValueChange = { form.title = it },
+                onValueChange = { form.title = it.take(InputSanitizer.MAX_TITLE) },
                 label = { Text("Titre / volume") },
                 placeholder = { Text("ex : 4x100m crawl", color = TextMuted) },
                 singleLine = true,
@@ -614,7 +615,7 @@ private fun BlocksEntry(
             )
             OutlinedTextField(
                 value = form.details,
-                onValueChange = { form.details = it },
+                onValueChange = { form.details = it.take(InputSanitizer.MAX_DETAILS) },
                 label = { Text("Consignes (facultatif)") },
                 placeholder = { Text("ex : 1 souple, 2 allures", color = TextMuted) },
                 minLines = 2,
@@ -677,7 +678,7 @@ private fun BlocksEntry(
             text = {
                 OutlinedTextField(
                     value = newPhase,
-                    onValueChange = { newPhase = it },
+                    onValueChange = { newPhase = InputSanitizer.filterLabelInput(it) },
                     label = { Text("Nom (ex : Pyramide, Drop-set)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

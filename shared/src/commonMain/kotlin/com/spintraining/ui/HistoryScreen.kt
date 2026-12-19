@@ -1,5 +1,6 @@
 package com.spintraining.ui
 
+import com.spintraining.model.InputSanitizer
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -368,7 +369,7 @@ private fun FeedbackDialog(entry: WorkoutHistoryEntity, onDismiss: () -> Unit, o
                 RpeSelector(value = rpe, onChange = { rpe = it })
                 OutlinedTextField(
                     value = note,
-                    onValueChange = { note = it.take(1_000) },
+                    onValueChange = { note = it.take(InputSanitizer.MAX_NOTE) },
                     label = { Text("Note") },
                     minLines = 2,
                     maxLines = 5,

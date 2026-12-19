@@ -1,6 +1,7 @@
 package com.spintraining
 
 import com.spintraining.model.ExerciseBlock
+import com.spintraining.model.InputSanitizer
 import com.spintraining.model.WorkoutTextParser
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,5 +88,32 @@ class WorkoutTextParserTest {
         val r = WorkoutTextParser.parse(text, phases)
         assertEquals(WorkoutTextParser.MAX_BLOCKS, r.blocks.size)
         assertEquals(5, r.ignoredLines.size)
+    }
+
+    @Test
+    fun phaseWithColonSurvivesRoundTrip() {
+        val blocks = listOf(ExerciseBlock(phase = "Drop:set", title = "Curl: 3x12", details = "lent"))
+        val back = WorkoutTextParser.parse(WorkoutTextParser.format(blocks), phases).blocks
+        assertEquals(listOf(ExerciseBlock(phase = "Dropset", title = "Curl: 3x12", details = "lent")), back)
+        // A second round trip changes nothing.
+        assertEquals(back, WorkoutTextParser.parse(WorkoutTextParser.format(back), phases).blocks)
+    }
+
+    @Test
+    fun controlCharactersAreStripped() {
+        val b = WorkoutTextParser.parse("Série\u0000: 4x\u202E100 | lent\u0007 | 30s", phases).blocks.single()
+        assertEquals(ExerciseBlock(phase = "Série", title = "4x100", details = "lent", restSeconds = 30), b)
+    }
+
+    @Test
+    fun longLineIsBounded() {
+        val b = WorkoutTextParser.parse("x".repeat(WorkoutTextParser.MAX_INPUT_CHARS), phases).blocks.single()
+        assertEquals(InputSanitizer.MAX_TITLE, b.title.length)
+    }
+
+    @Test
+    fun hugeRestIsCapped() {
+        val b = WorkoutTextParser.parse("Série: 4x100 | 999min", phases).blocks.single()
+        assertEquals(InputSanitizer.MAX_REST_SECONDS, b.restSeconds)
     }
 }
