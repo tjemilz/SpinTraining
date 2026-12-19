@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,6 +40,7 @@ fun HomeScreen(
     onStartWorkout: (WorkoutEntity) -> Unit,
     onUpdatePreferences: (selectedSports: Set<SportType>, cycleDays: Int) -> Unit,
     onNavigateToWorkouts: () -> Unit,
+    onNavigateToHistory: () -> Unit,
     onDataImported: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -105,6 +108,17 @@ fun HomeScreen(
                     )
                 }
 
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onNavigateToHistory,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(AppSurface, ShapePill)
+                        .border(1.dp, AppBorder, ShapePill)
+                ) {
+                    Icon(Icons.Default.DateRange, contentDescription = "Historique", tint = TextMedium, modifier = Modifier.size(20.dp))
+                }
+
                 // Bouton Paramètres avec Engrenage vectoriel
                 IconButton(
                     onClick = { showSettingsDialog = true },
@@ -149,6 +163,7 @@ fun HomeScreen(
                             )
                         }
                     }
+                }
                 }
             }
 

@@ -65,7 +65,19 @@ interface WorkoutDao {
 
     // --- Historique & Cycle ---
     @Insert
-    suspend fun recordCompletion(history: WorkoutHistoryEntity)
+    suspend fun recordCompletion(history: WorkoutHistoryEntity): Long
+
+    @Query("SELECT * FROM workout_history ORDER BY completedAt DESC")
+    fun observeHistory(): Flow<List<WorkoutHistoryEntity>>
+
+    @Query("SELECT * FROM workout_history WHERE id = :id")
+    suspend fun getHistoryEntry(id: Long): WorkoutHistoryEntity?
+
+    @Query("UPDATE workout_history SET rpe = :rpe, note = :note WHERE id = :id")
+    suspend fun updateFeedback(id: Long, rpe: Int?, note: String)
+
+    @Query("DELETE FROM workout_history WHERE id = :id")
+    suspend fun deleteHistoryEntry(id: Long)
 
     @Query("DELETE FROM workout_history")
     suspend fun clearWorkoutHistory()

@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 fun ActiveWorkoutScreen(
     repository: WorkoutRepository,
     workout: WorkoutEntity,
-    onCompleteWorkout: () -> Unit,
+    onCompleteWorkout: (completedBlocks: Int) -> Unit,
     onCancelWorkout: () -> Unit
 ) {
     val hapticManager = rememberAppHapticManager()
@@ -78,7 +78,7 @@ fun ActiveWorkoutScreen(
 
     fun finishWorkout() {
         hapticManager.perform(HapticType.WINNER)
-        onCompleteWorkout()
+        onCompleteWorkout(completedCount)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
