@@ -1,9 +1,12 @@
 package com.spintraining.ui
 
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,9 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -109,61 +109,8 @@ fun HomeScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onNavigateToHistory,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(AppSurface, ShapePill)
-                        .border(1.dp, AppBorder, ShapePill)
-                ) {
-                    Icon(Icons.Default.DateRange, contentDescription = "Historique", tint = TextMedium, modifier = Modifier.size(20.dp))
-                }
-
-                // Bouton Paramètres avec Engrenage vectoriel
-                IconButton(
-                    onClick = { showSettingsDialog = true },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(AppSurface, ShapePill)
-                        .border(1.dp, AppBorder, ShapePill)
-                ) {
-                    Canvas(modifier = Modifier.size(18.dp)) {
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val radius = size.minDimension / 2f
-                        val strokeW = 1.8.dp.toPx()
-
-                        // Anneau central
-                        drawCircle(
-                            color = TextMedium,
-                            radius = radius * 0.42f,
-                            center = center,
-                            style = Stroke(width = strokeW)
-                        )
-
-                        // 6 dents de l'engrenage
-                        val toothCount = 6
-                        for (i in 0 until toothCount) {
-                            val angleRad = (i * (360f / toothCount)) * (kotlin.math.PI / 180.0)
-                            val startR = radius * 0.40f
-                            val endR = radius * 0.95f
-                            val start = Offset(
-                                (center.x + startR * kotlin.math.cos(angleRad)).toFloat(),
-                                (center.y + startR * kotlin.math.sin(angleRad)).toFloat()
-                            )
-                            val end = Offset(
-                                (center.x + endR * kotlin.math.cos(angleRad)).toFloat(),
-                                (center.y + endR * kotlin.math.sin(angleRad)).toFloat()
-                            )
-                            drawLine(
-                                color = TextMedium,
-                                start = start,
-                                end = end,
-                                strokeWidth = strokeW,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
-                }
+                AppIconButton(Icons.Default.DateRange, "Historique", onClick = onNavigateToHistory, tint = TextMedium)
+                AppIconButton(Icons.Default.Settings, "Réglages", onClick = { showSettingsDialog = true }, tint = TextMedium)
                 }
             }
 
@@ -236,14 +183,17 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.fillMaxSize()
             ) {
-                SpinWheel(
-                    items = availableWorkouts,
-                    isSpinning = isSpinning && pageIndex == pagerState.currentPage,
-                    onSpinFinished = { winner ->
-                        drawnWorkout = winner
-                        isSpinning = false
-                    }
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    SpinWheel(
+                        items = availableWorkouts,
+                        isSpinning = isSpinning && pageIndex == pagerState.currentPage,
+                        onSpinFinished = { winner ->
+                            drawnWorkout = winner
+                            isSpinning = false
+                        }
+                    )
+                    ConfettiBurst(trigger = drawnWorkout.takeIf { pageIndex == pagerState.currentPage }, modifier = Modifier.matchParentSize())
+                }
 
                 Spacer(modifier = Modifier.height(18.dp))
 
@@ -299,7 +249,9 @@ fun HomeScreen(
 
                 AnimatedVisibility(
                     visible = drawnWorkout != null && !isSpinning,
-                    enter = fadeIn() + slideInVertically { it / 2 }
+                    enter = fadeIn() +
+                        slideInVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) { it / 2 } +
+                        scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow), initialScale = 0.85f)
                 ) {
                     drawnWorkout?.let { workout ->
                         WorkoutResultBriefCard(

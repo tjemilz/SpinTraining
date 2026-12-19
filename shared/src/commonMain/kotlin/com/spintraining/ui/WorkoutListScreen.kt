@@ -1,22 +1,22 @@
 package com.spintraining.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,7 +95,7 @@ fun WorkoutListScreen(
                 contentColor = TextHigh,
                 shape = ShapePill
             ) {
-                Text("+", fontSize = 26.sp, fontWeight = FontWeight.Black)
+                Icon(Icons.Default.Add, contentDescription = "Nouvelle séance", modifier = Modifier.size(28.dp))
             }
         }
     ) { innerPadding ->
@@ -112,25 +112,7 @@ fun WorkoutListScreen(
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(AppSurface)
-                        .border(1.dp, AppBorder, CircleShape)
-                        .clickable { onBack() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.size(14.dp)) {
-                        val stroke = 2.dp.toPx()
-                        val w = size.width
-                        val h = size.height
-                        val cy = h / 2f
-                        drawLine(color = TextHigh, start = Offset(0f, cy), end = Offset(w, cy), strokeWidth = stroke, cap = StrokeCap.Round)
-                        drawLine(color = TextHigh, start = Offset(0f, cy), end = Offset(w * 0.45f, cy - h * 0.4f), strokeWidth = stroke, cap = StrokeCap.Round)
-                        drawLine(color = TextHigh, start = Offset(0f, cy), end = Offset(w * 0.45f, cy + h * 0.4f), strokeWidth = stroke, cap = StrokeCap.Round)
-                    }
-                }
+                AppIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onClick = onBack)
 
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
@@ -289,18 +271,8 @@ fun WorkoutRowCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier.size(32.dp).background(AppSurfaceElevated, ShapePill)
-                    ) {
-                        Text("MOD", color = TextMedium, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                    }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(32.dp).background(AppSurfaceElevated, ShapePill)
-                    ) {
-                        Text("✕", color = AccentDanger, fontSize = 14.sp, fontWeight = FontWeight.Black)
-                    }
+                    ActionIcon(Icons.Default.Edit, "Modifier", onClick = onEdit)
+                    ActionIcon(Icons.Default.Delete, "Supprimer", onClick = onDelete, tint = AccentDanger)
                 }
             }
 

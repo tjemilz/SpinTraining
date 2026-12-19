@@ -1,5 +1,8 @@
 package com.spintraining.ui
 
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,11 +73,14 @@ fun WorkoutSummaryScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Box(
-                modifier = Modifier.size(72.dp).clip(ShapePill).background(AccentSuccess.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("✓", color = AccentSuccess, fontSize = 36.sp, fontWeight = FontWeight.Black)
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.size(72.dp).clip(ShapePill).background(AccentSuccess.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = null, tint = AccentSuccess, modifier = Modifier.size(40.dp))
+                }
+                ConfettiBurst(trigger = historyId, modifier = Modifier.matchParentSize())
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("SÉANCE TERMINÉE", color = AccentSuccess, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
