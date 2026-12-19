@@ -1,5 +1,6 @@
 package com.spintraining.ui
 
+import com.spintraining.model.InputSanitizer
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
@@ -75,7 +76,7 @@ fun ManageCategoriesDialog(
 
                 OutlinedTextField(
                     value = newCategoryName,
-                    onValueChange = { newCategoryName = it },
+                    onValueChange = { newCategoryName = InputSanitizer.filterLabelInput(it) },
                     label = { Text("Nouvelle catégorie") },
                     singleLine = true,
                     colors = appTextFieldColors(),

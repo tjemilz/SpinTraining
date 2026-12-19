@@ -52,12 +52,9 @@ object WorkoutTextParser {
         val rest = if (restIndex >= 0) parseRest(extras[restIndex]) else null
         val details = extras.filterIndexed { i, _ -> i != restIndex }.joinToString(", ")
 
-        return ExerciseBlock(
-            phase = phase,
-            title = title,
-            details = details,
-            restSeconds = rest?.takeIf { it > 0 }
-        )
+        return InputSanitizer.cleanBlock(
+            ExerciseBlock(phase = phase, title = title, details = details, restSeconds = rest)
+        ).takeIf { it.title.isNotBlank() }
     }
 
     private fun splitPhase(head: String, knownPhases: List<String>): Pair<String, String> {
@@ -96,7 +93,7 @@ object WorkoutTextParser {
 
     fun format(blocks: List<ExerciseBlock>): String = blocks.joinToString("\n") { block ->
         buildString {
-            append(clean(block.phase)).append(": ").append(clean(block.title))
+            append(InputSanitizer.cleanLabel(block.phase).ifBlank { DEFAULT_PHASE }).append(": ").append(clean(block.title))
             if (block.details.isNotBlank()) append(" | ").append(clean(block.details))
             block.restSeconds?.takeIf { it > 0 }?.let { append(" | ").append(formatRest(it)) }
         }

@@ -6,7 +6,9 @@ import com.spintraining.model.BackupHistory
 import com.spintraining.model.BackupWorkout
 import com.spintraining.model.ExerciseBlock
 import com.spintraining.model.ExerciseHelper
+import com.spintraining.model.InputSanitizer
 import com.spintraining.model.SportType
+import com.spintraining.model.WorkoutTextParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Clock
 
@@ -19,7 +21,6 @@ class WorkoutRepository(private val dao: WorkoutDao) {
         const val KEY_ACTIVE_PROGRESS = "active_workout_progress"
         const val KEY_ACTIVE_REST = "active_workout_rest"
         const val KEY_ACTIVE_STARTED = "active_workout_started"
-        const val MAX_NOTE_LENGTH = 1_000
         const val SEED_FLAG = "initial_seed_v4_done"
     }
 
@@ -49,11 +50,13 @@ class WorkoutRepository(private val dao: WorkoutDao) {
     ) {
         val entity = WorkoutEntity(
             id = id,
-            name = name,
+            name = InputSanitizer.clean(name, InputSanitizer.MAX_NAME),
             sportType = sportType,
-            category = category.ifBlank { "Général" },
-            durationMinutes = durationMinutes,
-            detailsJson = ExerciseHelper.encode(exercises)
+            category = InputSanitizer.cleanLabel(category).ifBlank { "Général" },
+            durationMinutes = durationMinutes.coerceIn(0, 600),
+            detailsJson = ExerciseHelper.encode(
+                exercises.map(InputSanitizer::cleanBlock).filter { it.title.isNotBlank() }.take(WorkoutTextParser.MAX_BLOCKS)
+            )
         )
         dao.insertWorkout(entity)
     }
@@ -87,7 +90,7 @@ class WorkoutRepository(private val dao: WorkoutDao) {
     suspend fun getHistoryEntry(id: Long): WorkoutHistoryEntity? = dao.getHistoryEntry(id)
 
     suspend fun updateHistoryFeedback(id: Long, rpe: Int?, note: String) {
-        dao.updateFeedback(id, rpe?.coerceIn(1, 10), note.trim().take(MAX_NOTE_LENGTH))
+        dao.updateFeedback(id, rpe?.coerceIn(1, 10), InputSanitizer.clean(note, InputSanitizer.MAX_NOTE, allowNewlines = true))
     }
 
     suspend fun deleteHistoryEntry(id: Long) = dao.deleteHistoryEntry(id)
@@ -225,8 +228,7 @@ class WorkoutRepository(private val dao: WorkoutDao) {
     }
 
     suspend fun saveCustomCategories(sport: SportType, categories: List<String>) {
-        val value = categories.joinToString("|")
-        dao.saveSetting(AppSettingEntity("categories_${sport.name}", value))
+        dao.saveSetting(AppSettingEntity("categories_${sport.name}", InputSanitizer.joinLabels(categories)))
     }
 
     // --- 2. Catégories d'Exercices ---
@@ -248,8 +250,7 @@ class WorkoutRepository(private val dao: WorkoutDao) {
     }
 
     suspend fun saveCustomExerciseCategories(sport: SportType, categories: List<String>) {
-        val value = categories.joinToString("|")
-        dao.saveSetting(AppSettingEntity("exercise_cats_${sport.name}", value))
+        dao.saveSetting(AppSettingEntity("exercise_cats_${sport.name}", InputSanitizer.joinLabels(categories)))
     }
 
     // --- Données initiales d'exemple ---

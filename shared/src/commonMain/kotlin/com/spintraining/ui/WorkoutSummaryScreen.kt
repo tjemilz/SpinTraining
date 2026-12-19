@@ -1,5 +1,6 @@
 package com.spintraining.ui
 
+import com.spintraining.model.InputSanitizer
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
@@ -123,7 +124,7 @@ fun WorkoutSummaryScreen(
 
             OutlinedTextField(
                 value = note,
-                onValueChange = { note = it.take(1_000) },
+                onValueChange = { note = it.take(InputSanitizer.MAX_NOTE) },
                 label = { Text("Note (facultatif)") },
                 placeholder = { Text("Charges, sensations, à retenir…", color = TextMuted) },
                 minLines = 2,
